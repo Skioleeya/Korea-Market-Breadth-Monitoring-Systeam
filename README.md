@@ -18,8 +18,6 @@
 
 ## 系统架构与目录结构
 
-详细架构图、接口契约、状态机与多档位聚合规范见仓库唯一工程蓝图 [`code_artifact.md`](./code_artifact.md)。
-
 ```text
 ├── app/
 │   ├── L0_domain/          # 纯业务值对象、衍生指标公式、Regime 判定、1/2/4 单位窗口聚合
@@ -29,10 +27,7 @@
 ├── config/                 # 7 份彼此独立的 YAML 配置文件 (upstream / schedule / tiers / indicators / health / storage / server)
 ├── static/                 # 零外部 CDN 前端看板 (Vanilla ES Modules + 本地托管 ECharts 5.6)
 ├── scripts/probe_naver.py  # 上游单接口连通性与 Schema 探针脚本
-├── deploy/                 # 生产部署模板 (systemd / Nginx SSE 关缓冲 / logrotate)
-├── tests/                  # 覆盖 L0–L3 的单元与集成测试套件
-├── code_artifact.md        # 系统架构与工程规范蓝图
-└── AGENTS.md               # 项目级验证与分层开发规范
+└── deploy/                 # 生产部署模板 (systemd / Nginx SSE 关缓冲 / logrotate)
 ```
 
 ---
@@ -83,14 +78,11 @@ python3.12 -m venv .venv
 
 ---
 
-## 测试与静态检查
+## 静态检查
 
 ```powershell
-# 运行全套单元与集成测试
-.\.venv\Scripts\python.exe -m pytest tests -v
-
 # 运行 Ruff 代码静态检查
-.\.venv\Scripts\python.exe -m ruff check app tests scripts
+.\.venv\Scripts\python.exe -m ruff check app scripts
 ```
 
 ---
