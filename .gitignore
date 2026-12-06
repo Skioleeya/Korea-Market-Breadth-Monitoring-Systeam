@@ -10,6 +10,8 @@ data/*.db-wal
 AGENTS.md
 tests/
 test_krx_breadth.py
+krx_breadth_monitor.html
+code_artifact.md
 .env
 .env.*
 *.pem
