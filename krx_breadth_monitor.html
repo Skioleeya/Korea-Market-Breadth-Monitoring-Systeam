@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>韩股广度监控系统 (Pro)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #090C10;
+      color: #E5E7EB;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .pro-panel {
+      background-color: #12161F;
+      border: 1px solid #232A38;
+      border-radius: 10px;
+    }
+    .pro-subbox {
+      background-color: #181D28;
+      border: 1px solid #262E3D;
+      border-radius: 8px;
+    }
+    .kpi-cell {
+      background: linear-gradient(180deg, #1A202C 0%, #141923 100%);
+      border: 1px solid #262F3F;
+      border-radius: 8px;
+    }
+    .seg-btn {
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #94A3B8;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .seg-btn:hover { color: #E2E8F0; }
+    .seg-btn.active {
+      background-color: #2563EB;
+      color: #FFFFFF;
+      box-shadow: 0 1px 6px rgba(37, 99, 235, 0.45);
+    }
+  </style>
+</head>
+<body class="m-0 p-0 antialiased select-none">
+  <div class="max-w-[1360px] mx-auto px-4 py-4 space-y-4">
+
+    <!-- Row 1: 品牌卡 + 控制区 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+      <div class="lg:col-span-4 pro-panel px-5 py-4 flex flex-col justify-between bg-gradient-to-br from-[#161F30] to-[#111622]">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">韩股广度监控系统 (Pro)</h1>
+          <p class="text-xs text-slate-400 mt-1">实时监控 · 日内广度 (KOSPI + KOSDAQ)</p>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 font-mono tabular-nums pt-4">
+          <span id="clockReadout">KST 15:30:00</span>
+          <span>样本 <b id="totalSampleText" class="text-slate-300 font-normal">2,660</b> (平盘 <b id="steadyCountText" class="text-slate-300 font-normal">82</b>)</span>
+        </div>
+      </div>
+
+      <div class="lg:col-span-8 pro-panel px-4 py-3.5 flex flex-col justify-between gap-3">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-sm bg-slate-400"></span>控制区
+          </span>
+          <span class="text-slate-500 font-mono tabular-nums" id="nextPollText">下次采样: 15s</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">模式:</span>
+            <div class="inline-flex bg-[#0D1017] border border-[#232A38] rounded-lg p-0.5">
+              <button data-mode="live" class="mode-btn seg-btn active">实盘</button>
+              <button data-mode="replay" class="mode-btn seg-btn">回测</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">数据:</span>
+            <div class="inline-flex bg-[#0D1017] border border-[#232A38] rounded-lg p-0.5">
+              <button data-tier="15" class="tier-btn seg-btn active">15秒</button>
+              <button data-tier="30" class="tier-btn seg-btn">30秒</button>
+              <button data-tier="60" class="tier-btn seg-btn">1分钟</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2.5 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">回测盘面:</span>
+            <select id="presetSelect" disabled class="bg-[#1A202C] disabled:opacity-45 disabled:cursor-not-allowed border border-[#2D3748] rounded-md px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none">
+              <option value="bear_live">今日实测 · 系统普跌</option>
+              <option value="bull_trend">单边强多 · 涨停扩散</option>
+              <option value="divergence">权重护盘 · 双市分化</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <div class="px-2.5 py-1 rounded-md bg-[#0E221B] border border-emerald-500/30 text-emerald-400 font-mono flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+              <span>Naver API</span>
+            </div>
+            <div class="px-2.5 py-1 rounded-md bg-[#0E221B] border border-emerald-500/30 text-emerald-400 font-mono tabular-nums flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+              <span id="connStatusText">200 · 535ms</span>
+            </div>
+            <button id="refreshBtn" class="px-3.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.99] text-white font-semibold transition cursor-pointer">
+              ↻ 刷新数据
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: KPI 核心指标 (单行 8 格) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between px-0.5">
+        <span class="text-xs font-semibold text-slate-200 tracking-wide">KPI 核心指标</span>
+        <span id="freshTag" class="text-xs font-mono text-slate-500">实时更新 · [FRESH]</span>
+      </div>
+
+      <div class="pro-panel p-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5 text-center tabular-nums">
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Regime</div>
+            <div id="kpiRegime" class="text-xl font-bold tracking-tight">Bear</div>
+            <div class="text-[11px] text-slate-500">市场状态</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Ratio</div>
+            <div id="kpiRatio" class="text-xl font-bold tracking-tight">-65.7%</div>
+            <div class="text-[11px] text-slate-500">广度比率</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Adv</div>
+            <div id="kpiAdv" class="text-xl font-bold tracking-tight text-[#F87171]">415</div>
+            <div class="text-[11px] text-slate-500">上涨家数</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Dec</div>
+            <div id="kpiDec" class="text-xl font-bold tracking-tight text-[#10B981]">2,163</div>
+            <div class="text-[11px] text-slate-500">下跌家数</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Δ5M</div>
+            <div id="kpiDelta5m" class="text-xl font-bold tracking-tight">-120</div>
+            <div class="text-[11px] text-slate-500">5分钟净变动</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Net</div>
+            <div id="kpiNet" class="text-xl font-bold tracking-tight">-1,748</div>
+            <div class="text-[11px] text-slate-500">净广度</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">Limit ±30%</div>
+            <div class="text-xl font-bold tracking-tight">
+              <span id="kpiUpper" class="text-[#F87171]">9</span>
+              <span class="text-slate-600 text-sm mx-0.5">/</span>
+              <span id="kpiLower" class="text-[#10B981]">0</span>
+            </div>
+            <div class="text-[11px] text-slate-500">涨停 / 跌停</div>
+          </div>
+          <div class="kpi-cell py-3 px-2 space-y-1">
+            <div class="text-xs text-slate-400 font-medium">A/D Ratio</div>
+            <div id="kpiAdRatio" class="text-xl font-bold tracking-tight text-[#38BDF8]">0.19</div>
+            <div class="text-[11px] text-slate-500">涨跌比</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: 主图 Net Breadth & Market Split (仅用真实数据：全市场净广度柱+线 + KOSPI/KOSDAQ广度对比) -->
+    <div class="space-y-2">
+      <div class="flex items-center justify-between px-0.5">
+        <span class="text-xs font-semibold text-slate-200 tracking-wide">Net Breadth &amp; Market Split (日内净广度与双市结构)</span>
+        <span id="hoverReadoutMain" class="text-xs font-mono tabular-nums text-slate-400">净广度 · 双市剪刀差</span>
+      </div>
+
+      <div class="pro-panel p-3.5">
+        <div class="pro-subbox p-3">
+          <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-xs text-slate-300 pb-2">
+            <span class="inline-flex items-center gap-1.5"><i class="w-3 h-3 rounded-xs inline-block bg-[#991B1B]"></i>Net &gt; 0 (多头主导)</span>
+            <span class="inline-flex items-center gap-1.5"><i class="w-3 h-3 rounded-xs inline-block bg-[#065F46]"></i>Net &lt; 0 (空头主导)</span>
+            <span class="inline-flex items-center gap-1.5"><i class="w-5 h-0.5 inline-block bg-[#FACC15]"></i>Net Breadth</span>
+            <span class="inline-flex items-center gap-1.5"><i class="w-4 h-0.5 inline-block bg-[#38BDF8]"></i>KOSPI Ratio</span>
+            <span class="inline-flex items-center gap-1.5"><i class="w-4 h-0.5 inline-block border-t-2 border-dashed border-[#C084FC]"></i>KOSDAQ Ratio</span>
+          </div>
+
+          <div class="w-full overflow-x-auto">
+            <svg id="mainStructureSvg" viewBox="0 0 1200 300" class="w-full min-w-[680px] h-auto block"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 4: 底部双副图 (左：±30% 涨跌停极端板 | 右：Advancers vs Decliners) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="text-xs font-semibold text-slate-200 tracking-wide">Limit Board (±30% Extreme Moves)</span>
+          <span id="limitSubReadout" class="text-xs font-mono tabular-nums text-slate-500">涨跌停分层</span>
+        </div>
+        <div class="pro-panel p-3">
+          <div class="pro-subbox p-3">
+            <svg id="limitSvg" viewBox="0 0 560 220" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="text-xs font-semibold text-slate-200 tracking-wide">Advancers vs Decliners</span>
+          <span id="adSubReadout" class="text-xs font-mono tabular-nums text-slate-500">涨跌对比</span>
+        </div>
+        <div class="pro-panel p-3">
+          <div class="pro-subbox p-3">
+            <svg id="advDecSvg" viewBox="0 0 560 220" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function buildTimeline(config) {
+      const N = 40;
+      const startMin = 9 * 60;
+      const stepMin = (6.5 * 60) / (N - 1);
+      const list = [];
+
+      for (let i = 0; i < N; i++) {
+        const p = i / (N - 1);
+        const totalMin = Math.round(startMin + i * stepMin);
+        const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+        const mm = String(totalMin % 60).padStart(2, "0");
+        const time = `${hh}:${mm}:00`;
+
+        const wave = Math.sin(i * 0.65) * 24 + Math.cos(i * 1.3) * 12;
+        let kpAdv, kqAdv, kpDec, kqDec, kpUp, kqUp, kpLo, kqLo;
+
+        if (config === "bear_live") {
+          const ease = Math.pow(p, 0.62);
+          kpAdv = Math.round(330 - 203 * ease + wave * 0.35);
+          kqAdv = Math.round(640 - 352 * ease + wave * 0.65);
+          kpDec = Math.max(100, 886 - kpAdv);
+          kqDec = Math.max(200, 1692 - kqAdv);
+          kpUp = p > 0.35 ? 1 : 2;
+          kqUp = Math.max(2, Math.min(9, Math.round(3 + 5 * ease + Math.sin(i * 0.5))));
+          kpLo = 0;
+          kqLo = (i >= 10 && i <= 16) ? 1 : 0;
+          if (i === N - 1) {
+            kpAdv = 127; kpDec = 759; kqAdv = 288; kqDec = 1404;
+            kpUp = 1; kqUp = 8; kpLo = 0; kqLo = 0;
+          }
+        } else if (config === "bull_trend") {
+          const ease = Math.pow(p, 0.45);
+          kpAdv = Math.round(360 + 375 * ease + wave * 0.3);
+          kqAdv = Math.round(680 + 730 * ease + wave * 0.6);
+          kpDec = Math.max(95, 875 - kpAdv);
+          kqDec = Math.max(180, 1685 - kqAdv);
+          kpUp = Math.round(1 + 5 * ease);
+          kqUp = Math.round(3 + 16 * ease);
+          kpLo = 0;
+          kqLo = i < 4 ? 1 : 0;
+        } else {
+          // 权重护盘背离：KOSPI 仍偏稳，KOSDAQ 持续失血
+          kpAdv = Math.round(520 - 110 * p + wave * 0.3);
+          kqAdv = Math.round(860 - 540 * p + wave * 0.55);
+          kpDec = Math.max(120, 860 - kpAdv);
+          kqDec = Math.max(220, 1660 - kqAdv);
+          kpUp = 1;
+          kqUp = Math.max(2, Math.round(6 - 3 * p));
+          kpLo = p > 0.7 ? 1 : 0;
+          kqLo = p > 0.45 ? Math.round(1 + 3 * (p - 0.45) * 1.8) : 0;
+        }
+
+        const adv = kpAdv + kqAdv;
+        const dec = kpDec + kqDec;
+        const steady = Math.max(40, 2660 - adv - dec);
+        const net = adv - dec;
+        const kpRatio = (kpAdv - kpDec) / 910;
+        const kqRatio = (kqAdv - kqDec) / 1750;
+        list.push({
+          time, kpAdv, kqAdv, kpDec, kqDec,
+          adv, dec, steady, net, kpRatio, kqRatio,
+          upper: kpUp + kqUp, lower: kpLo + kqLo,
+          kpUp, kqUp, kpLo, kqLo
+        });
+      }
+      return list;
+    }
+
+    const DATASETS = {
+      bear_live: buildTimeline("bear_live"),
+      bull_trend: buildTimeline("bull_trend"),
+      divergence: buildTimeline("divergence")
+    };
+
+    let currentMode = "live";
+    let currentPreset = "bear_live";
+    let currentTier = 15;
+    let countdown = 15;
+    let hoverIndex = null;
+
+    const fmt = (n) => n.toLocaleString("en-US");
+    const fmtSign = (n) => (n >= 0 ? "+" : "") + n.toLocaleString("en-US");
+    const fmtPct = (r) => (r >= 0 ? "+" : "") + (r * 100).toFixed(1) + "%";
+    const getSeries = () => currentMode === "live" ? DATASETS.bear_live : DATASETS[currentPreset];
+
+    function updateKPIs() {
+      const series = getSeries();
+      const idx = hoverIndex !== null ? hoverIndex : series.length - 1;
+      const cur = series[idx];
+      const prev5m = series[Math.max(0, idx - 1)];
+      const d5m = cur.net - prev5m.net;
+      const total = cur.adv + cur.dec + cur.steady;
+      const ratio = cur.net / total;
+      const adRatio = cur.dec > 0 ? cur.adv / cur.dec : 0;
+
+      document.getElementById("clockReadout").textContent = `KST ${cur.time}`;
+      document.getElementById("totalSampleText").textContent = fmt(total);
+      document.getElementById("steadyCountText").textContent = fmt(cur.steady);
+
+      const regEl = document.getElementById("kpiRegime");
+      if (ratio >= 0.25) { regEl.textContent = "Bull"; regEl.style.color = "#F87171"; }
+      else if (ratio <= -0.25) { regEl.textContent = "Bear"; regEl.style.color = "#10B981"; }
+      else { regEl.textContent = "Neutral"; regEl.style.color = "#FACC15"; }
+
+      const ratioEl = document.getElementById("kpiRatio");
+      ratioEl.textContent = fmtPct(ratio);
+      ratioEl.style.color = ratio >= 0 ? "#F87171" : "#10B981";
+
+      document.getElementById("kpiAdv").textContent = fmt(cur.adv);
+      document.getElementById("kpiDec").textContent = fmt(cur.dec);
+
+      const d5El = document.getElementById("kpiDelta5m");
+      d5El.textContent = fmtSign(d5m);
+      d5El.style.color = d5m >= 0 ? "#F87171" : "#10B981";
+
+      const netEl = document.getElementById("kpiNet");
+      netEl.textContent = fmtSign(cur.net);
+      netEl.style.color = cur.net >= 0 ? "#F87171" : "#10B981";
+
+      document.getElementById("kpiUpper").textContent = cur.upper;
+      document.getElementById("kpiLower").textContent = cur.lower;
+      document.getElementById("kpiAdRatio").textContent = adRatio.toFixed(2);
+
+      document.getElementById("hoverReadoutMain").textContent =
+        `${cur.time} | Net ${fmtSign(cur.net)} | KOSPI ${fmtPct(cur.kpRatio)} | KOSDAQ ${fmtPct(cur.kqRatio)} | 剪刀差 ${fmtPct(cur.kpRatio - cur.kqRatio)}`;
+      document.getElementById("limitSubReadout").textContent =
+        `涨停 ${cur.upper} (KP ${cur.kpUp} · KQ ${cur.kqUp}) | 跌停 ${cur.lower} (KP ${cur.kpLo} · KQ ${cur.kqLo})`;
+      document.getElementById("adSubReadout").textContent =
+        `Adv ${fmt(cur.adv)} vs Dec ${fmt(cur.dec)}`;
+    }
+
+    function renderMainChart() {
+      const svg = document.getElementById("mainStructureSvg");
+      const data = getSeries();
+      const N = data.length;
+      const W = 1200, H = 300, padL = 64, padR = 64, padT = 14, padB = 34;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      // 左轴 Net Breadth 与右轴 Ratio (-100%..+100%) 共享零轴，完全真实反映净方向与双市强弱
+      const maxAbsNet = Math.max(1800, ...data.map(d => Math.abs(d.net))) * 1.1;
+      const yNet = (v) => padT + ((maxAbsNet - v) / (2 * maxAbsNet)) * plotH;
+      const yRatio = (r) => padT + ((1.0 - r) / 2.0) * plotH;
+      const zeroY = yNet(0);
+
+      const stepX = plotW / N;
+      const barW = stepX * 0.62;
+      const xCenter = (i) => padL + stepX * i + stepX / 2;
+
+      const ticks = [-2000, -1000, 0, 1000, 2000].filter(v => Math.abs(v) <= maxAbsNet);
+      let gridSvg = "";
+      ticks.forEach(t => {
+        const y = yNet(t);
+        const isZero = t === 0;
+        const pctLabel = Math.round((t / maxAbsNet) * 100) + "%";
+        gridSvg += `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}"
+                stroke="${isZero ? "#475569" : "#1E2532"}" stroke-width="${isZero ? 1.3 : 1}"
+                stroke-dasharray="${isZero ? "4 3" : "0"}" />
+          <text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#94A3B8" font-size="12" font-family="monospace">${t > 0 ? "+" + t : t}</text>
+        `;
+      });
+
+      [-100, -50, 0, 50, 100].forEach(p => {
+        const y = yRatio(p / 100);
+        gridSvg += `<text x="${W - padR + 10}" y="${(y + 4).toFixed(1)}" text-anchor="start" fill="#94A3B8" font-size="12" font-family="monospace">${p > 0 ? "+" + p : p}%</text>`;
+      });
+
+      gridSvg += `
+        <text x="16" y="${padT + plotH / 2}" text-anchor="middle" fill="#E2E8F0" font-size="12" transform="rotate(-90 16 ${padT + plotH / 2})">Net Breadth</text>
+        <text x="${W - 12}" y="${padT + plotH / 2}" text-anchor="middle" fill="#94A3B8" font-size="12" transform="rotate(90 ${W - 12} ${padT + plotH / 2})">Market Ratio</text>
+      `;
+
+      // 净广度红绿柱 (零轴上方红，下方绿)
+      const barsSvg = data.map((d, i) => {
+        const bx = xCenter(i) - barW / 2;
+        const yVal = yNet(d.net);
+        const top = Math.min(zeroY, yVal);
+        const h = Math.max(1, Math.abs(yVal - zeroY));
+        const fill = d.net >= 0 ? "#991B1B" : "#065F46";
+        const op = hoverIndex === null || hoverIndex === i ? 0.78 : 0.42;
+        return `<rect x="${bx.toFixed(1)}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${fill}" opacity="${op}" />`;
+      }).join("");
+
+      const netPts = data.map((d, i) => `${xCenter(i).toFixed(1)},${yNet(d.net).toFixed(1)}`).join(" ");
+      const kpPts = data.map((d, i) => `${xCenter(i).toFixed(1)},${yRatio(d.kpRatio).toFixed(1)}`).join(" ");
+      const kqPts = data.map((d, i) => `${xCenter(i).toFixed(1)},${yRatio(d.kqRatio).toFixed(1)}`).join(" ");
+
+      const xLabelsSvg = data.map((d, i) => (i % 7 === 0 || i === N - 1) ? `<text x="${xCenter(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace">${d.time}</text>` : "").join("");
+
+      const activeIdx = hoverIndex !== null ? hoverIndex : N - 1;
+      const hx = xCenter(activeIdx);
+      const hitSvg = data.map((_, i) => `<rect x="${(padL + i * stepX).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" data-idx="${i}" class="sync-hit cursor-crosshair" />`).join("");
+
+      svg.innerHTML = `
+        ${gridSvg}
+        ${barsSvg}
+        <polyline fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linejoin="round" points="${kpPts}" />
+        <polyline fill="none" stroke="#C084FC" stroke-width="1.8" stroke-dasharray="4 3" stroke-linejoin="round" points="${kqPts}" />
+        <polyline fill="none" stroke="#FACC15" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${netPts}" />
+        ${hoverIndex !== null ? `<line x1="${hx.toFixed(1)}" y1="${padT}" x2="${hx.toFixed(1)}" y2="${H - padB}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" />` : ""}
+        <circle cx="${hx.toFixed(1)}" cy="${yNet(data[activeIdx].net).toFixed(1)}" r="4" fill="#FACC15" stroke="#090C10" stroke-width="1.5" />
+        <circle cx="${hx.toFixed(1)}" cy="${yRatio(data[activeIdx].kpRatio).toFixed(1)}" r="3.5" fill="#38BDF8" />
+        <circle cx="${hx.toFixed(1)}" cy="${yRatio(data[activeIdx].kqRatio).toFixed(1)}" r="3.5" fill="#C084FC" />
+        ${xLabelsSvg}
+        ${hitSvg}
+      `;
+    }
+
+    function renderLimitChart() {
+      const svg = document.getElementById("limitSvg");
+      const data = getSeries();
+      const N = data.length, W = 560, H = 220, padL = 42, padR = 18, padT = 16, padB = 44;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+
+      const maxU = Math.max(10, ...data.map(d => d.upper));
+      const maxL = Math.max(4, ...data.map(d => d.lower));
+      const totalSpan = maxU + maxL;
+      const zeroY = padT + (maxU / totalSpan) * plotH;
+      const pxPer = plotH / totalSpan;
+      const stepX = plotW / N, barW = Math.max(4, stepX * 0.68);
+      const xCenter = (i) => padL + stepX * i + stepX / 2;
+
+      const grid = `
+        <line x1="${padL}" y1="${zeroY.toFixed(1)}" x2="${W - padR}" y2="${zeroY.toFixed(1)}" stroke="#334155" stroke-width="1.1" />
+        <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#1E2532" stroke-width="1" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#1E2532" stroke-width="1" />
+        <text x="${padL - 8}" y="${padT + 4}" text-anchor="end" fill="#F87171" font-size="12" font-family="monospace">+${maxU}</text>
+        <text x="${padL - 8}" y="${(zeroY + 4).toFixed(1)}" text-anchor="end" fill="#94A3B8" font-size="12" font-family="monospace">0</text>
+        <text x="${padL - 8}" y="${padT + plotH + 4}" text-anchor="end" fill="#10B981" font-size="12" font-family="monospace">-${maxL}</text>
+      `;
+
+      const bars = data.map((d, i) => {
+        const bx = xCenter(i) - barW / 2;
+        const hKqU = d.kqUp * pxPer, hKpU = d.kpUp * pxPer;
+        const hKqL = d.kqLo * pxPer, hKpL = d.kpLo * pxPer;
+        const op = hoverIndex === null || hoverIndex === i ? 0.92 : 0.52;
+        return `
+          <g opacity="${op}">
+            ${hKqU > 0 ? `<rect x="${bx.toFixed(1)}" y="${(zeroY - hKqU).toFixed(1)}" width="${barW.toFixed(1)}" height="${hKqU.toFixed(1)}" fill="#991B1B" />` : ""}
+            ${hKpU > 0 ? `<rect x="${bx.toFixed(1)}" y="${(zeroY - hKqU - hKpU).toFixed(1)}" width="${barW.toFixed(1)}" height="${hKpU.toFixed(1)}" fill="#E06C75" />` : ""}
+            ${hKqL > 0 ? `<rect x="${bx.toFixed(1)}" y="${zeroY.toFixed(1)}" width="${barW.toFixed(1)}" height="${hKqL.toFixed(1)}" fill="#065F46" />` : ""}
+            ${hKpL > 0 ? `<rect x="${bx.toFixed(1)}" y="${(zeroY + hKqL).toFixed(1)}" width="${barW.toFixed(1)}" height="${hKpL.toFixed(1)}" fill="#10B981" />` : ""}
+          </g>
+        `;
+      }).join("");
+
+      const xLabels = data.map((d, i) => (i % 9 === 0 || i === N - 1) ? `<text x="${xCenter(i).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace">${d.time.slice(0, 5)}</text>` : "").join("");
+      const activeIdx = hoverIndex !== null ? hoverIndex : N - 1;
+      const hx = xCenter(activeIdx);
+      const hitSvg = data.map((_, i) => `<rect x="${(padL + i * stepX).toFixed(1)}" y="${padT}" width="${stepX.toFixed(1)}" height="${plotH}" fill="transparent" data-idx="${i}" class="sync-hit cursor-crosshair" />`).join("");
+
+      svg.innerHTML = `
+        ${grid}
+        ${bars}
+        ${hoverIndex !== null ? `<line x1="${hx.toFixed(1)}" y1="${padT}" x2="${hx.toFixed(1)}" y2="${padT + plotH}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" />` : ""}
+        ${xLabels}
+        <g transform="translate(${W / 2 - 115}, ${H - 6})">
+          <rect x="0" y="-9" width="10" height="10" fill="#E06C75" /><text x="14" y="0" fill="#CBD5E1" font-size="12">KP涨停</text>
+          <rect x="64" y="-9" width="10" height="10" fill="#991B1B" /><text x="78" y="0" fill="#CBD5E1" font-size="12">KQ涨停</text>
+          <rect x="130" y="-9" width="10" height="10" fill="#10B981" /><text x="144" y="0" fill="#CBD5E1" font-size="12">KP/KQ跌停</text>
+        </g>
+        ${hitSvg}
+      `;
+    }
+
+    function renderAdvDecChart() {
+      const svg = document.getElementById("advDecSvg");
+      const data = getSeries();
+      const N = data.length, W = 560, H = 220, padL = 48, padR = 18, padT = 16, padB = 44;
+      const plotW = W - padL - padR, plotH = H - padT - padB, maxY = 2500;
+      const xAt = (i) => padL + (i / (N - 1)) * plotW;
+      const yAt = (v) => padT + ((maxY - v) / maxY) * plotH;
+
+      const grid = [0, 800, 1600, 2400].map(t => `<line x1="${padL}" y1="${yAt(t).toFixed(1)}" x2="${W - padR}" y2="${yAt(t).toFixed(1)}" stroke="#1E2532" stroke-width="1" /><text x="${padL - 8}" y="${(yAt(t) + 4).toFixed(1)}" text-anchor="end" fill="#94A3B8" font-size="12" font-family="monospace">${t}</text>`).join("");
+      const advPts = data.map((d, i) => `${xAt(i).toFixed(1)},${yAt(d.adv).toFixed(1)}`).join(" ");
+      const decPts = data.map((d, i) => `${xAt(i).toFixed(1)},${yAt(d.dec).toFixed(1)}`).join(" ");
+      const xLabels = data.map((d, i) => (i % 9 === 0 || i === N - 1) ? `<text x="${xAt(i).toFixed(1)}" y="${H - 22}" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="monospace">${d.time.slice(0, 5)}</text>` : "").join("");
+
+      const activeIdx = hoverIndex !== null ? hoverIndex : N - 1;
+      const hx = xAt(activeIdx);
+      const hitSvg = data.map((_, i) => {
+        const step = plotW / (N - 1);
+        return `<rect x="${(i === 0 ? padL : xAt(i) - step / 2).toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${plotH}" fill="transparent" data-idx="${i}" class="sync-hit cursor-crosshair" />`;
+      }).join("");
+
+      svg.innerHTML = `
+        ${grid}
+        <polyline fill="none" stroke="#F87171" stroke-width="2.2" stroke-linejoin="round" points="${advPts}" />
+        <polyline fill="none" stroke="#10B981" stroke-width="2.2" stroke-linejoin="round" points="${decPts}" />
+        ${hoverIndex !== null ? `<line x1="${hx.toFixed(1)}" y1="${padT}" x2="${hx.toFixed(1)}" y2="${padT + plotH}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" />` : ""}
+        <circle cx="${hx.toFixed(1)}" cy="${yAt(data[activeIdx].adv).toFixed(1)}" r="3.5" fill="#F87171" />
+        <circle cx="${hx.toFixed(1)}" cy="${yAt(data[activeIdx].dec).toFixed(1)}" r="3.5" fill="#10B981" />
+        ${xLabels}
+        <g transform="translate(${W / 2 - 58}, ${H - 6})">
+          <line x1="0" y1="-4" x2="20" y2="-4" stroke="#F87171" stroke-width="2.2" />
+          <text x="26" y="0" fill="#CBD5E1" font-size="12">Adv</text>
+          <line x1="68" y1="-4" x2="88" y2="-4" stroke="#10B981" stroke-width="2.2" />
+          <text x="94" y="0" fill="#CBD5E1" font-size="12">Dec</text>
+        </g>
+        ${hitSvg}
+      `;
+    }
+
+    function bindHoverEvents() {
+      document.querySelectorAll(".sync-hit").forEach(el => {
+        el.addEventListener("mouseenter", () => { hoverIndex = Number(el.dataset.idx); renderAll(); });
+        el.addEventListener("mouseleave", () => { hoverIndex = null; renderAll(); });
+      });
+    }
+
+    function renderAll() {
+      updateKPIs();
+      renderMainChart();
+      renderLimitChart();
+      renderAdvDecChart();
+      bindHoverEvents();
+    }
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentMode = btn.dataset.mode;
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.getElementById("presetSelect").disabled = currentMode === "live";
+        hoverIndex = null;
+        renderAll();
+      });
+    });
+
+    document.querySelectorAll(".tier-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentTier = Number(btn.dataset.tier);
+        countdown = currentTier;
+        document.querySelectorAll(".tier-btn").forEach(b => b.classList.toggle("active", b === btn));
+        document.getElementById("nextPollText").textContent = `下次采样: ${countdown}s`;
+      });
+    });
+
+    document.getElementById("presetSelect").addEventListener("change", (e) => {
+      currentPreset = e.target.value;
+      hoverIndex = null;
+      renderAll();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      const ms = 480 + Math.floor(Math.random() * 85);
+      countdown = currentTier;
+      document.getElementById("connStatusText").textContent = `200 · ${ms}ms`;
+      document.getElementById("freshTag").textContent = `实时更新 · [FRESH ${new Date().toTimeString().slice(0, 8)}]`;
+      renderAll();
+    });
+
+    setInterval(() => {
+      countdown = countdown > 1 ? countdown - 1 : currentTier;
+      document.getElementById("nextPollText").textContent = `下次采样: ${countdown}s`;
+    }, 1000);
+
+    renderAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+allowed_tiers:
+  - 15
+  - 30
+  - 60
+default_tier: 15

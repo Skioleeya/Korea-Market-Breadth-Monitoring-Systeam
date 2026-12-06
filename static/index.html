@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>韩股广度监控系统 (Pro)</title>
+  <link rel="stylesheet" href="/static/app.css" />
+</head>
+<body>
+  <div class="page-shell">
+
+    <!-- Row 1: 品牌卡 + 控制区 -->
+    <section class="top-grid">
+      <div class="pro-panel brand-card">
+        <div>
+          <h1 class="brand-title">韩股广度监控系统 (Pro)</h1>
+          <p class="brand-subtitle">实时监控 · 日内广度 (KOSPI + KOSDAQ)</p>
+        </div>
+        <div class="brand-footer mono tabular-nums">
+          <span id="clockReadout">KST --:--:--</span>
+          <span>样本 <b id="totalSampleText" class="sample-num">--</b> (平盘 <b id="steadyCountText" class="sample-num">--</b>)</span>
+        </div>
+      </div>
+
+      <div class="pro-panel ctrl-card">
+        <div class="ctrl-header">
+          <span class="section-label"><i class="dot-square"></i>控制区</span>
+          <span id="nextPollText" class="muted mono tabular-nums">下次采样: --</span>
+        </div>
+
+        <div class="ctrl-row">
+          <div class="ctrl-group">
+            <span class="ctrl-label">模式:</span>
+            <div class="seg-track">
+              <button type="button" data-mode="live" class="mode-btn seg-btn active">实盘</button>
+              <button type="button" data-mode="replay" class="mode-btn seg-btn">回测</button>
+            </div>
+          </div>
+
+          <div class="ctrl-group">
+            <span class="ctrl-label">数据:</span>
+            <div class="seg-track">
+              <button type="button" data-tier="15" class="tier-btn seg-btn active">15秒</button>
+              <button type="button" data-tier="30" class="tier-btn seg-btn">30秒</button>
+              <button type="button" data-tier="60" class="tier-btn seg-btn">1分钟</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="ctrl-bottom">
+          <div class="ctrl-group">
+            <span class="ctrl-label">历史归档:</span>
+            <select id="archiveSelect" disabled class="pro-select">
+              <option value="">暂无历史归档</option>
+            </select>
+          </div>
+
+          <div class="status-badges">
+            <div id="sessionPill" class="pill pill-neutral mono">
+              <span class="pill-dot"></span>
+              <span id="sessionStatusText">CONNECTING</span>
+            </div>
+            <div id="latencyPill" class="pill pill-neutral mono tabular-nums">
+              <span class="pill-dot"></span>
+              <span id="connStatusText">-- ms</span>
+            </div>
+            <button type="button" id="reconnectBtn" class="pro-btn">↻ 重连流</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 2: KPI 核心指标 (单行 8 格) -->
+    <section class="section-block">
+      <div class="section-bar">
+        <span class="section-label">KPI 核心指标</span>
+        <span id="freshTag" class="muted mono tabular-nums">等待流状态...</span>
+      </div>
+
+      <div class="pro-panel kpi-wrapper">
+        <div class="kpi-grid tabular-nums">
+          <div class="kpi-cell">
+            <div class="kpi-title">Regime</div>
+            <div id="kpiRegime" class="kpi-val">--</div>
+            <div class="kpi-sub">市场状态</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">Ratio</div>
+            <div id="kpiRatio" class="kpi-val">--</div>
+            <div class="kpi-sub">广度比率</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">Adv</div>
+            <div id="kpiAdv" class="kpi-val color-up">--</div>
+            <div class="kpi-sub">上涨家数</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">Dec</div>
+            <div id="kpiDec" class="kpi-val color-down">--</div>
+            <div class="kpi-sub">下跌家数</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">Δ5M</div>
+            <div id="kpiDelta5m" class="kpi-val">--</div>
+            <div class="kpi-sub">5分钟净变动</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">Net</div>
+            <div id="kpiNet" class="kpi-val">--</div>
+            <div class="kpi-sub">净广度</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">Limit ±30%</div>
+            <div class="kpi-val">
+              <span id="kpiUpper" class="color-up">--</span>
+              <span class="kpi-slash">/</span>
+              <span id="kpiLower" class="color-down">--</span>
+            </div>
+            <div class="kpi-sub">涨停 / 跌停</div>
+          </div>
+          <div class="kpi-cell">
+            <div class="kpi-title">A/D Ratio</div>
+            <div id="kpiAdRatio" class="kpi-val color-accent">--</div>
+            <div class="kpi-sub">涨跌比</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 3: 主图 Net Breadth & Market Split -->
+    <section class="section-block">
+      <div class="section-bar">
+        <span class="section-label">Net Breadth &amp; Market Split (日内净广度与双市结构)</span>
+        <span id="hoverReadoutMain" class="muted mono tabular-nums">净广度 · 双市剪刀差</span>
+      </div>
+      <div class="pro-panel chart-outer">
+        <div class="pro-subbox">
+          <div id="mainChartContainer" class="chart-main-box"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Row 4: 底部双副图 -->
+    <section class="sub-charts-grid">
+      <div class="section-block">
+        <div class="section-bar">
+          <span class="section-label">Limit Board (±30% Extreme Moves)</span>
+          <span id="limitSubReadout" class="muted mono tabular-nums">涨跌停分层</span>
+        </div>
+        <div class="pro-panel chart-outer">
+          <div class="pro-subbox">
+            <div id="limitChartContainer" class="chart-sub-box"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-bar">
+          <span class="section-label">Advancers vs Decliners</span>
+          <span id="adSubReadout" class="muted mono tabular-nums">涨跌对比</span>
+        </div>
+        <div class="pro-panel chart-outer">
+          <div class="pro-subbox">
+            <div id="advDecChartContainer" class="chart-sub-box"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script src="/static/lib/echarts.min.js"></script>
+  <script type="module" src="/static/js/boot.js"></script>
+</body>
+</html>

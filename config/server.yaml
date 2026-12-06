@@ -1,0 +1,5 @@
+host: "127.0.0.1"
+port: 8000
+max_sse_clients: 32
+subscriber_queue_size: 64
+auth_enabled: false

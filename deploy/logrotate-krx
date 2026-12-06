@@ -1,0 +1,9 @@
+/var/log/nginx/krx-*.log /var/log/krx-breadth/*.log {
+    size 20M
+    rotate 5
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

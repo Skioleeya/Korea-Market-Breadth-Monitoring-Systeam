@@ -1,0 +1,17 @@
+[Unit]
+Description=KRX Market Breadth Monitor Pro (Single Worker)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/krx-breadth-monitor
+ExecStart=/opt/krx-breadth-monitor/.venv/bin/python -m uvicorn app.L3_api.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=always
+RestartSec=5
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
