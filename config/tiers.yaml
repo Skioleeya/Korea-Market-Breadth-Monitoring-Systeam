@@ -1,5 +1,5 @@
 allowed_tiers:
-  - 15
+  - 5
   - 30
   - 60
-default_tier: 15
+default_tier: 5

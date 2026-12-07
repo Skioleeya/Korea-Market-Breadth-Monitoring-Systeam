@@ -86,7 +86,7 @@ export function renderKpiAndStatus(state) {
   const d5El = document.getElementById("kpiDelta5m");
   if (cur.delta_5m === null || cur.delta_5m === undefined) {
     d5El.textContent = "N/A";
-    d5El.style.color = "#94a3b8";
+    d5El.style.color = "#e4e4e7";
   } else {
     d5El.textContent = fmtSignedInt(cur.delta_5m);
     d5El.style.color = cur.delta_5m >= 0 ? "#f87171" : "#10b981";
@@ -110,7 +110,7 @@ export function renderKpiAndStatus(state) {
   document.getElementById("limitSubReadout").textContent =
     `涨停 ${upperTotal} (KP ${cur.kp_up} · KQ ${cur.kq_up}) | 跌停 ${lowerTotal} (KP ${cur.kp_lo} · KQ ${cur.kq_lo})`;
   document.getElementById("adSubReadout").textContent =
-    `Adv ${fmtInt(cur.adv)} vs Dec ${fmtInt(cur.dec)} (${cur.units_captured}/${state.tier / 15}u)`;
+    `Adv ${fmtInt(cur.adv)} vs Dec ${fmtInt(cur.dec)} (${cur.units_captured}/${state.tier / state.baseIntervalSec}u)`;
 }
 
 export function renderCountdown(state) {

@@ -104,24 +104,39 @@ class NaverClient:
         snapshot = parse_krx_market_status(payload, required_markets=self._cfg.markets)
         return snapshot, latency_ms
 
-    async def fetch_single_market_breadth(self, market: str) -> tuple[RawMarketCounts, int]:
+    async def _fetch_single_market_raw(self, market: str) -> tuple[str, Any, int]:
         url = self._cfg.breadth_url_template.format(market=market)
         payload, latency_ms = await self._get_json(url, label=f"{market}.integration")
-        counts = parse_integration_breadth(payload, expected_market=market)
+        return market, payload, latency_ms
+
+    async def fetch_single_market_breadth(
+        self, market: str, *, treat_dash_as_transient: bool = False
+    ) -> tuple[RawMarketCounts, int]:
+        _, payload, latency_ms = await self._fetch_single_market_raw(market)
+        counts = parse_integration_breadth(
+            payload,
+            expected_market=market,
+            treat_dash_as_transient=treat_dash_as_transient,
+        )
         return counts, latency_ms
 
     async def fetch_poll_bundle(self) -> UpstreamPollBundle:
         """Concurrently fetch marketStatus + all configured markets; any single failure aborts the slot."""
         status_coro = self.fetch_market_status()
-        market_coros = [self.fetch_single_market_breadth(m) for m in self._cfg.markets]
+        market_coros = [self._fetch_single_market_raw(m) for m in self._cfg.markets]
         results = await asyncio.gather(status_coro, *market_coros)
 
         status_snapshot, status_ms = results[0]
+        is_regular_open = status_snapshot.phase == "REGULAR_OPEN"
         counts_by_market: dict[str, RawMarketCounts] = {}
         latencies = [status_ms]
 
-        for counts, ms in results[1:]:
-            counts_by_market[counts.market] = counts
+        for market, payload, ms in results[1:]:
+            counts_by_market[market] = parse_integration_breadth(
+                payload,
+                expected_market=market,
+                treat_dash_as_transient=is_regular_open,
+            )
             latencies.append(ms)
 
         return UpstreamPollBundle(

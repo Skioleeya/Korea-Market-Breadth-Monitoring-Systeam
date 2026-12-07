@@ -12,28 +12,28 @@ export function initAdvDecChart(containerEl, onHoverSlotTs) {
       grid: { left: 50, right: 18, top: 30, bottom: 26 },
       legend: {
         top: 0,
-        textStyle: { color: "#cbd5e1", fontSize: 11 },
+        textStyle: { color: "#ffffff", fontSize: 11 },
         data: ["Adv", "Dec"],
       },
       tooltip: {
         trigger: "axis",
         transitionDuration: 0,
-        backgroundColor: "#111827",
-        borderColor: "#334155",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "#0c0c0e",
+        borderColor: "#28282d",
+        textStyle: { color: "#ffffff", fontSize: 12 },
       },
       xAxis: {
         type: "category",
         data: [],
-        axisLine: { lineStyle: { color: "#334155" } },
-        axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
+        axisLine: { lineStyle: { color: "#2a2a2f" } },
+        axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
       },
       yAxis: {
         type: "value",
         min: 0,
         max: 2700,
-        axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
-        splitLine: { lineStyle: { color: "#1e2532" } },
+        axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
+        splitLine: { lineStyle: { color: "#18181b" } },
       },
       series: [
         {

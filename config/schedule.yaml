@@ -1,6 +1,6 @@
 timezone: "Asia/Seoul"
 calendar_name: "XKRX"
-base_interval_sec: 15
+base_interval_sec: 5
 wake_lead_sec: 300
 daily_probe_kst: "08:55:00"
 waking_poll_sec: 15

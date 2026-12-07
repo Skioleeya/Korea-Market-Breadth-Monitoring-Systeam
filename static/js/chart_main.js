@@ -3,6 +3,10 @@ import {
   computeNiceBounds,
   formatAxisNumber,
 } from "./chart_axis_scale.js";
+import {
+  aggregateToKstMinuteTimeline,
+  areTickListsIdentical,
+} from "./kst_minute_bucket.js";
 
 const GRID_LEFT = 64;
 const GRID_RIGHT = 64;
@@ -26,6 +30,7 @@ export function initMainChart(containerEl, onHoverSlotTs) {
   let axisSlotTsMap = [];
   let hasBaseOption = false;
   let dragState = null;
+  let prevClosedTicks = [];
 
   function buildYAxisPatch() {
     return axisStates.map((st, idx) => {
@@ -74,15 +79,15 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       grid: { left: GRID_LEFT, right: GRID_RIGHT, top: GRID_TOP, bottom: GRID_BOTTOM },
       legend: {
         top: 2,
-        textStyle: { color: "#cbd5e1", fontSize: 11 },
+        textStyle: { color: "#ffffff", fontSize: 11 },
         data: ["Net Column", "Net Breadth", "A/D Ratio"],
       },
       tooltip: {
         trigger: "axis",
         transitionDuration: 0,
-        backgroundColor: "#111827",
-        borderColor: "#334155",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "#0c0c0e",
+        borderColor: "#28282d",
+        textStyle: { color: "#ffffff", fontSize: 12 },
         formatter(params) {
           if (!Array.isArray(params) || params.length === 0) return "";
           const header = params[0].axisValueLabel || "";
@@ -102,24 +107,24 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       xAxis: {
         type: "category",
         data: [],
-        axisLine: { lineStyle: { color: "#334155" } },
-        axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
+        axisLine: { lineStyle: { color: "#2a2a2f" } },
+        axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
       },
       yAxis: [
         {
           type: "value",
           name: "Net",
           scale: true,
-          nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-          axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
-          splitLine: { lineStyle: { color: "#1e2532" } },
+          nameTextStyle: { color: "#ffffff", fontSize: 11 },
+          axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
+          splitLine: { lineStyle: { color: "#18181b" } },
         },
         {
           type: "value",
           name: "A/D Ratio",
           scale: true,
-          nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-          axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
+          nameTextStyle: { color: "#ffffff", fontSize: 11 },
+          axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
           splitLine: { show: false },
         },
       ],
@@ -275,18 +280,32 @@ export function initMainChart(containerEl, onHoverSlotTs) {
     onHoverSlotTs(null);
   });
 
-  function update(ticks, tier) {
+  function resetMainChart() {
+    axisSlotTsMap = [];
+    lastNetSamples = [];
+    lastAdSamples = [];
+    prevClosedTicks = [];
+    hasBaseOption = false;
+    for (const st of axisStates) {
+      st.autoFit = true;
+      st.min = null;
+      st.max = null;
+    }
+    chart.clear();
+  }
+
+  function update(ticks, tier, meta) {
     if (!ticks || ticks.length === 0) {
-      axisSlotTsMap = [];
-      lastNetSamples = [];
-      lastAdSamples = [];
-      hasBaseOption = false;
-      for (const st of axisStates) {
-        st.autoFit = true;
-        st.min = null;
-        st.max = null;
-      }
-      chart.clear();
+      resetMainChart();
+      return;
+    }
+
+    const { timelineSlots, closedTicks } = aggregateToKstMinuteTimeline(ticks, tier, meta);
+    if (closedTicks.length === 0) {
+      resetMainChart();
+      return;
+    }
+    if (hasBaseOption && areTickListsIdentical(prevClosedTicks, closedTicks)) {
       return;
     }
 
@@ -300,14 +319,10 @@ export function initMainChart(containerEl, onHoverSlotTs) {
     const adSamples = [];
     const nextSlotMap = [];
 
-    const startTs = ticks[0].slot_ts;
-    const endTs = ticks[ticks.length - 1].slot_ts;
-    const bySlot = new Map(ticks.map((t) => [t.slot_ts, t]));
-
-    for (let ts = startTs; ts <= endTs; ts += tier) {
-      const d = bySlot.get(ts);
+    for (const slot of timelineSlots) {
+      categories.push(slot.label);
+      const d = slot.tick;
       if (d) {
-        categories.push(d.kst_time);
         barValues.push({
           value: d.net,
           itemStyle: { color: d.net >= 0 ? "rgba(153,27,27,0.78)" : "rgba(6,95,70,0.78)" },
@@ -321,10 +336,6 @@ export function initMainChart(containerEl, onHoverSlotTs) {
         }
         nextSlotMap.push(d.slot_ts);
       } else {
-        const dt = new Date(ts * 1000);
-        categories.push(
-          dt.toLocaleTimeString("en-GB", { timeZone: "Asia/Seoul", hour12: false })
-        );
         barValues.push(null);
         netLine.push(null);
         adLine.push(null);
@@ -332,6 +343,7 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       }
     }
 
+    prevClosedTicks = closedTicks;
     axisSlotTsMap = nextSlotMap;
     lastNetSamples = netSamples;
     lastAdSamples = adSamples;

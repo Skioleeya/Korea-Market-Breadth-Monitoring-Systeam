@@ -22,15 +22,15 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
       grid: { left: 46, right: 18, top: 38, bottom: 26 },
       legend: {
         top: 2,
-        textStyle: { color: "#cbd5e1", fontSize: 11 },
+        textStyle: { color: "#ffffff", fontSize: 11 },
         data: seriesMeta.map((m) => m.name),
       },
       tooltip: {
         trigger: "axis",
         transitionDuration: 0,
-        backgroundColor: "#111827",
-        borderColor: "#334155",
-        textStyle: { color: "#e2e8f0", fontSize: 12 },
+        backgroundColor: "#0c0c0e",
+        borderColor: "#28282d",
+        textStyle: { color: "#ffffff", fontSize: 12 },
         formatter(params) {
           if (!Array.isArray(params) || params.length === 0) return "";
           const header = params[0].axisValueLabel || "";
@@ -46,8 +46,8 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
       xAxis: {
         type: "category",
         data: [],
-        axisLine: { lineStyle: { color: "#334155" } },
-        axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
+        axisLine: { lineStyle: { color: "#2a2a2f" } },
+        axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
       },
       yAxis: {
         type: "value",
@@ -55,12 +55,12 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
         max: MIN_SYMMETRIC_BOUND,
         minInterval: 1,
         axisLabel: {
-          color: "#94a3b8",
+          color: "#ffffff",
           fontFamily: "monospace",
           fontSize: 11,
           formatter: (val) => String(Math.abs(val)),
         },
-        splitLine: { lineStyle: { color: "#1e2532" } },
+        splitLine: { lineStyle: { color: "#18181b" } },
       },
       series: seriesMeta.map((m, idx) => ({
         name: m.name,

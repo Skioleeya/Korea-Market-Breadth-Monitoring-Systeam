@@ -45,13 +45,23 @@ class MarketStatusSnapshot:
     detail_type: str | None
 
 
-def _parse_strict_non_negative_int(raw_val: Any, *, field_name: str, market: str) -> int:
+def _parse_strict_non_negative_int(
+    raw_val: Any,
+    *,
+    field_name: str,
+    market: str,
+    treat_dash_as_transient: bool = False,
+) -> int:
     if isinstance(raw_val, bool):
         raise UpstreamContractError(f"{market} 字段 {field_name} 类型非法 (bool)")
     if isinstance(raw_val, int):
         parsed = raw_val
     elif isinstance(raw_val, str):
         cleaned = raw_val.replace(",", "").strip()
+        if cleaned == "-" and treat_dash_as_transient:
+            raise UpstreamTransientError(
+                f"{market} 字段 {field_name} 开市时段瞬态占位符 '-'"
+            )
         if not cleaned or not cleaned.isdigit():
             raise UpstreamContractError(
                 f"{market} 字段 {field_name} 非合法非负整数字符串: {raw_val!r}"
@@ -66,7 +76,12 @@ def _parse_strict_non_negative_int(raw_val: Any, *, field_name: str, market: str
     return parsed
 
 
-def parse_integration_breadth(payload: Any, *, expected_market: str) -> RawMarketCounts:
+def parse_integration_breadth(
+    payload: Any,
+    *,
+    expected_market: str,
+    treat_dash_as_transient: bool = False,
+) -> RawMarketCounts:
     """Strictly validate /api/index/{market}/integration payload without fallback or default 0."""
     if not isinstance(payload, dict):
         raise UpstreamContractError(f"{expected_market} integration 响应根节点非 JSON 对象")
@@ -87,23 +102,22 @@ def parse_integration_breadth(payload: Any, *, expected_market: str) -> RawMarke
             f"{expected_market} upDownStockInfo 缺失必填字段: {missing}"
         )
 
+    parsed = {
+        key: _parse_strict_non_negative_int(
+            info[key],
+            field_name=key,
+            market=expected_market,
+            treat_dash_as_transient=treat_dash_as_transient,
+        )
+        for key in REQUIRED_BREADTH_KEYS
+    }
     counts = RawMarketCounts(
         market=expected_market,
-        rise_count=_parse_strict_non_negative_int(
-            info["riseCount"], field_name="riseCount", market=expected_market
-        ),
-        fall_count=_parse_strict_non_negative_int(
-            info["fallCount"], field_name="fallCount", market=expected_market
-        ),
-        steady_count=_parse_strict_non_negative_int(
-            info["steadyCount"], field_name="steadyCount", market=expected_market
-        ),
-        upper_count=_parse_strict_non_negative_int(
-            info["upperCount"], field_name="upperCount", market=expected_market
-        ),
-        lower_count=_parse_strict_non_negative_int(
-            info["lowerCount"], field_name="lowerCount", market=expected_market
-        ),
+        rise_count=parsed["riseCount"],
+        fall_count=parsed["fallCount"],
+        steady_count=parsed["steadyCount"],
+        upper_count=parsed["upperCount"],
+        lower_count=parsed["lowerCount"],
     )
     if counts.total <= 0:
         raise UpstreamContractError(f"{expected_market} 样本总数为 0 (total={counts.total})")

@@ -5,12 +5,21 @@ import { renderCountdown, renderKpiAndStatus } from "./kpi_panel.js";
 import { initMainChart } from "./chart_main.js";
 import { initLimitChart } from "./chart_limit.js";
 import { initAdvDecChart } from "./chart_advdec.js";
+import { MAIN_CHART_BUCKET_SEC } from "./kst_minute_bucket.js";
 
 async function bootstrap() {
   const health = await fetchHealthInfo();
-  const initialTier = health.default_tier || 15;
+  if (!Number.isInteger(health.default_tier) || !Number.isInteger(health.base_interval_sec)) {
+    throw new Error("健康接口缺少有效的 default_tier 或 base_interval_sec");
+  }
+  const initialTier = health.default_tier;
+  const baseIntervalSec = health.base_interval_sec;
 
-  const store = createStateStore(initialTier);
+  document.querySelectorAll(".tier-btn").forEach((b) => {
+    b.classList.toggle("active", Number(b.dataset.tier) === initialTier);
+  });
+
+  const store = createStateStore(initialTier, baseIntervalSec);
   const stream = createStreamClient(store);
 
   const mainEl = document.getElementById("mainChartContainer");
@@ -21,7 +30,15 @@ async function bootstrap() {
   const mainView = initMainChart(mainEl, onChartHover);
   const limitView = initLimitChart(limitEl, onChartHover);
   const advDecView = initAdvDecChart(advDecEl, onChartHover);
-  window.echarts.connect("krx");
+
+  const syncChartGroupLink = (tier) => {
+    // Only connect the 1-min main chart to the sub-charts when all three share the same 60s X-axis
+    mainView.chart.group = tier === MAIN_CHART_BUCKET_SEC ? "krx" : "krx_main";
+    limitView.chart.group = "krx";
+    advDecView.chart.group = "krx";
+    window.echarts.connect("krx");
+  };
+  syncChartGroupLink(initialTier);
 
   const chartViews = [
     { el: mainEl, chart: mainView.chart },
@@ -75,19 +92,39 @@ async function bootstrap() {
 
   let lastRenderedTicksRef = null;
   let lastRenderedTier = null;
+  let lastRenderedSessionStatus = null;
+  let lastRenderedNextSlotTs = null;
 
   store.subscribe((state) => {
     renderKpiAndStatus(state);
     renderCountdown(state);
-    // Only invoke ECharts setOption when underlying series array or tier changes;
-    // hover movement ONLY updates DOM KPI text, preventing any callback bounce loop
-    if (state.ticks !== lastRenderedTicksRef || state.tier !== lastRenderedTier) {
+    const seriesChanged =
+      state.ticks !== lastRenderedTicksRef || state.tier !== lastRenderedTier;
+    const mainTimingChanged =
+      state.sessionStatus !== lastRenderedSessionStatus ||
+      state.nextSlotTs !== lastRenderedNextSlotTs;
+
+    if (seriesChanged || mainTimingChanged) {
+      if (state.tier !== lastRenderedTier) {
+        syncChartGroupLink(state.tier);
+        for (const { chart } of chartViews) {
+          chart.dispatchAction({ type: "hideTip" });
+        }
+      }
+      if (seriesChanged) {
+        syncAllChartSizes();
+        limitView.update(state.ticks, state.tier);
+        advDecView.update(state.ticks, state.tier);
+      }
+      mainView.update(state.ticks, state.tier, {
+        sessionStatus: state.sessionStatus,
+        baseIntervalSec: state.baseIntervalSec,
+        nextSlotTs: state.nextSlotTs,
+      });
       lastRenderedTicksRef = state.ticks;
       lastRenderedTier = state.tier;
-      syncAllChartSizes();
-      mainView.update(state.ticks, state.tier);
-      limitView.update(state.ticks, state.tier);
-      advDecView.update(state.ticks, state.tier);
+      lastRenderedSessionStatus = state.sessionStatus;
+      lastRenderedNextSlotTs = state.nextSlotTs;
     }
   });
 

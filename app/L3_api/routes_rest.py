@@ -37,6 +37,7 @@ def get_health(request: Request) -> dict[str, Any]:
     snap = runtime.orchestrator.get_health_snapshot()
     payload = asdict(snap)
     payload["active_sse_clients"] = runtime.broadcaster.active_client_count
+    payload["base_interval_sec"] = runtime.schedule_cfg.base_interval_sec
     payload["allowed_tiers"] = list(runtime.tiers_cfg.allowed_tiers)
     payload["default_tier"] = runtime.tiers_cfg.default_tier
     return payload

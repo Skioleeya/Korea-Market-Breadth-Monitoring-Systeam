@@ -1,7 +1,14 @@
-export function createStateStore(initialTier) {
+export function createStateStore(initialTier, baseIntervalSec) {
+  if (!Number.isInteger(initialTier) || initialTier <= 0) {
+    throw new Error(`Invalid initialTier: ${initialTier}`);
+  }
+  if (!Number.isInteger(baseIntervalSec) || baseIntervalSec <= 0) {
+    throw new Error(`Invalid baseIntervalSec: ${baseIntervalSec}`);
+  }
   const state = {
     mode: "live",
     tier: initialTier,
+    baseIntervalSec,
     archiveDates: [],
     selectedArchiveDate: "",
     tradeDate: null,
