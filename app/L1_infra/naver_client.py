@@ -55,16 +55,33 @@ class NaverClient:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    @staticmethod
+    def _elapsed_ms(started: float) -> int:
+        return max(1, round((time.perf_counter() - started) * 1000))
+
+    @staticmethod
+    def _format_request_error(exc: Exception, elapsed_ms: int) -> str:
+        exc_type = type(exc).__name__
+        detail = str(exc).strip()
+        summary = f"{exc_type}: {detail}" if detail else exc_type
+        return f"({elapsed_ms}ms) {summary}"
+
     async def _get_json(self, url: str, *, label: str) -> tuple[Any, int]:
         started = time.perf_counter()
         try:
             response = await self._client.get(url)
         except httpx.TimeoutException as exc:
-            raise UpstreamTransientError(f"{label} 请求超时: {exc}") from exc
+            elapsed_ms = self._elapsed_ms(started)
+            raise UpstreamTransientError(
+                f"{label} 请求超时 {self._format_request_error(exc, elapsed_ms)}"
+            ) from exc
         except httpx.TransportError as exc:
-            raise UpstreamTransientError(f"{label} 网络连接异常: {exc}") from exc
+            elapsed_ms = self._elapsed_ms(started)
+            raise UpstreamTransientError(
+                f"{label} 网络连接异常 {self._format_request_error(exc, elapsed_ms)}"
+            ) from exc
 
-        elapsed_ms = max(1, round((time.perf_counter() - started) * 1000))
+        elapsed_ms = self._elapsed_ms(started)
         code = response.status_code
 
         if code in (HTTP_FORBIDDEN, HTTP_TOO_MANY_REQUESTS):

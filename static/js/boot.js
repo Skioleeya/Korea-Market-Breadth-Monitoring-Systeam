@@ -13,17 +13,65 @@ async function bootstrap() {
   const store = createStateStore(initialTier);
   const stream = createStreamClient(store);
 
+  const mainEl = document.getElementById("mainChartContainer");
+  const limitEl = document.getElementById("limitChartContainer");
+  const advDecEl = document.getElementById("advDecChartContainer");
+
   const onChartHover = (slotTs) => store.setHoverSlotTs(slotTs);
-  const mainView = initMainChart(document.getElementById("mainChartContainer"), onChartHover);
-  const limitView = initLimitChart(document.getElementById("limitChartContainer"), onChartHover);
-  const advDecView = initAdvDecChart(document.getElementById("advDecChartContainer"), onChartHover);
+  const mainView = initMainChart(mainEl, onChartHover);
+  const limitView = initLimitChart(limitEl, onChartHover);
+  const advDecView = initAdvDecChart(advDecEl, onChartHover);
   window.echarts.connect("krx");
 
-  window.addEventListener("resize", () => {
-    mainView.chart.resize();
-    limitView.chart.resize();
-    advDecView.chart.resize();
-  });
+  const chartViews = [
+    { el: mainEl, chart: mainView.chart },
+    { el: limitEl, chart: limitView.chart },
+    { el: advDecEl, chart: advDecView.chart },
+  ];
+  let resizeRafId = 0;
+
+  const syncAllChartSizes = () => {
+    let anyResized = false;
+    for (const { el, chart } of chartViews) {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 && h > 0 && (chart.getWidth() !== w || chart.getHeight() !== h)) {
+        // Call resize() without fixed dimensions so ECharts never locks a stale _opts.width
+        chart.resize();
+        anyResized = true;
+      }
+    }
+    return anyResized;
+  };
+
+  // Defer resize outside ResizeObserver delivery via requestAnimationFrame to avoid
+  // Chromium ResizeObserver loop suppression when ECharts toggles wrapper display during resize
+  const scheduleChartResize = () => {
+    if (resizeRafId) {
+      window.cancelAnimationFrame(resizeRafId);
+    }
+    resizeRafId = window.requestAnimationFrame(() => {
+      resizeRafId = 0;
+      if (syncAllChartSizes()) {
+        // Re-check one frame later in case sibling grid tracks shifted after canvas update
+        resizeRafId = window.requestAnimationFrame(() => {
+          resizeRafId = 0;
+          syncAllChartSizes();
+        });
+      }
+    });
+  };
+
+  if (typeof window.ResizeObserver === "function") {
+    const observer = new window.ResizeObserver(() => {
+      scheduleChartResize();
+    });
+    for (const { el } of chartViews) {
+      observer.observe(el);
+    }
+  }
+
+  window.addEventListener("resize", scheduleChartResize);
 
   let lastRenderedTicksRef = null;
   let lastRenderedTier = null;
@@ -36,6 +84,7 @@ async function bootstrap() {
     if (state.ticks !== lastRenderedTicksRef || state.tier !== lastRenderedTier) {
       lastRenderedTicksRef = state.ticks;
       lastRenderedTier = state.tier;
+      syncAllChartSizes();
       mainView.update(state.ticks, state.tier);
       limitView.update(state.ticks, state.tier);
       advDecView.update(state.ticks, state.tier);

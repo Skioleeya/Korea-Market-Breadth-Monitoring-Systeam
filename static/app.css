@@ -59,6 +59,7 @@ body {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-panel);
   border-radius: 10px;
+  min-width: 0;
 }
 
 .pro-subbox {
@@ -66,17 +67,18 @@ body {
   border: 1px solid var(--border-subbox);
   border-radius: 8px;
   padding: 10px;
+  min-width: 0;
 }
 
 .top-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
 @media (min-width: 1024px) {
   .top-grid {
-    grid-template-columns: 4fr 8fr;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   }
 }
 
@@ -284,6 +286,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
 }
 
 .kpi-wrapper {
@@ -340,24 +343,29 @@ body {
 
 .chart-outer {
   padding: 12px;
+  min-width: 0;
 }
 
 .chart-main-box {
   width: 100%;
   height: 320px;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .sub-charts-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 @media (min-width: 1024px) {
-  .sub-charts-grid { grid-template-columns: 1fr 1fr; }
+  .sub-charts-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 
 .chart-sub-box {
   width: 100%;
   height: 235px;
+  min-width: 0;
+  overflow: hidden;
 }

@@ -5,6 +5,7 @@ __pycache__/
 data/*.db
 data/*.db-shm
 data/*.db-wal
+data/archive/
 
 # Local development, test, and security files (excluded from remote)
 AGENTS.md

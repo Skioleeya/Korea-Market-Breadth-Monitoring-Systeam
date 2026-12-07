@@ -1,19 +1,81 @@
+import {
+  computeAlignedAutoBounds,
+  computeNiceBounds,
+  formatAxisNumber,
+} from "./chart_axis_scale.js";
+
+const GRID_LEFT = 64;
+const GRID_RIGHT = 64;
+const GRID_TOP = 34;
+const GRID_BOTTOM = 28;
+const ZOOM_IN_FACTOR = 0.85;
+const ZOOM_OUT_FACTOR = 1.18;
+
 export function initMainChart(containerEl, onHoverSlotTs) {
   const chart = window.echarts.init(containerEl, null, { renderer: "canvas" });
   chart.group = "krx";
 
+  const axisStates = [
+    { name: "Net", floorMin: null, minSpan: 20, minZoomSpan: 10, autoFit: true, min: null, max: null },
+    { name: "A/D Ratio", floorMin: 0, minSpan: 0.2, minZoomSpan: 0.05, autoFit: true, min: null, max: null },
+  ];
+  let autoBounds = [
+    { min: -100, max: 100 },
+    { min: 0, max: 2 },
+  ];
   let axisSlotTsMap = [];
   let hasBaseOption = false;
+  let dragState = null;
 
+  function buildYAxisPatch() {
+    return axisStates.map((st, idx) => {
+      const useAuto = st.autoFit || st.min === null || st.max === null;
+      const bounds = useAuto ? autoBounds[idx] : st;
+      const span = Math.max(st.minZoomSpan, bounds.max - bounds.min);
+      return {
+        min: bounds.min,
+        max: bounds.max,
+        interval: useAuto && bounds.step ? bounds.step : null,
+        axisLabel: {
+          formatter: (v) => formatAxisNumber(v, span),
+        },
+      };
+    });
+  }
+
+  function applyAxisBoundsOption() {
+    if (!hasBaseOption) return;
+    chart.setOption({ yAxis: buildYAxisPatch() });
+  }
+
+  let lastNetSamples = [];
+  let lastAdSamples = [];
+
+  function refreshAutoBounds() {
+    if (axisStates[0].autoFit && axisStates[1].autoFit) {
+      autoBounds = computeAlignedAutoBounds(lastNetSamples, lastAdSamples);
+    } else {
+      autoBounds = [
+        computeNiceBounds(lastNetSamples, axisStates[0]),
+        computeNiceBounds(lastAdSamples, axisStates[1]),
+      ];
+    }
+    for (let idx = 0; idx < axisStates.length; idx += 1) {
+      if (axisStates[idx].autoFit) {
+        axisStates[idx].min = autoBounds[idx].min;
+        axisStates[idx].max = autoBounds[idx].max;
+      }
+    }
+  }
   function ensureBaseOption() {
     if (hasBaseOption) return;
     chart.setOption({
       animation: false,
-      grid: { left: 60, right: 60, top: 34, bottom: 28 },
+      grid: { left: GRID_LEFT, right: GRID_RIGHT, top: GRID_TOP, bottom: GRID_BOTTOM },
       legend: {
         top: 2,
         textStyle: { color: "#cbd5e1", fontSize: 11 },
-        data: ["Net Column", "Net Breadth", "KOSPI Ratio", "KOSDAQ Ratio"],
+        data: ["Net Column", "Net Breadth", "A/D Ratio"],
       },
       tooltip: {
         trigger: "axis",
@@ -21,6 +83,21 @@ export function initMainChart(containerEl, onHoverSlotTs) {
         backgroundColor: "#111827",
         borderColor: "#334155",
         textStyle: { color: "#e2e8f0", fontSize: 12 },
+        formatter(params) {
+          if (!Array.isArray(params) || params.length === 0) return "";
+          const header = params[0].axisValueLabel || "";
+          const lines = params.map((p) => {
+            if (p.value === null || p.value === undefined) {
+              return `${p.marker} ${p.seriesName}: -`;
+            }
+            const txt =
+              p.seriesName === "A/D Ratio"
+                ? Number(p.value).toFixed(2)
+                : Number(p.value).toLocaleString("en-US");
+            return `${p.marker} ${p.seriesName}: <b>${txt}</b>`;
+          });
+          return [header, ...lines].join("<br/>");
+        },
       },
       xAxis: {
         type: "category",
@@ -32,24 +109,17 @@ export function initMainChart(containerEl, onHoverSlotTs) {
         {
           type: "value",
           name: "Net",
-          min: -2600,
-          max: 2600,
+          scale: true,
           nameTextStyle: { color: "#94a3b8", fontSize: 11 },
           axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
           splitLine: { lineStyle: { color: "#1e2532" } },
         },
         {
           type: "value",
-          name: "Ratio %",
-          min: -100,
-          max: 100,
+          name: "A/D Ratio",
+          scale: true,
           nameTextStyle: { color: "#94a3b8", fontSize: 11 },
-          axisLabel: {
-            color: "#94a3b8",
-            fontFamily: "monospace",
-            fontSize: 11,
-            formatter: "{value}%",
-          },
+          axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
           splitLine: { show: false },
         },
       ],
@@ -66,7 +136,7 @@ export function initMainChart(containerEl, onHoverSlotTs) {
           data: [],
         },
         {
-          name: "KOSPI Ratio",
+          name: "A/D Ratio",
           type: "line",
           yAxisIndex: 1,
           showSymbol: false,
@@ -75,20 +145,124 @@ export function initMainChart(containerEl, onHoverSlotTs) {
           itemStyle: { color: "#38bdf8" },
           data: [],
         },
-        {
-          name: "KOSDAQ Ratio",
-          type: "line",
-          yAxisIndex: 1,
-          showSymbol: false,
-          connectNulls: false,
-          lineStyle: { color: "#c084fc", width: 1.8, type: "dashed" },
-          itemStyle: { color: "#c084fc" },
-          data: [],
-        },
       ],
     });
     hasBaseOption = true;
   }
+
+  function resolvePointerZone(clientX, clientY) {
+    const rect = containerEl.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const plotBottom = rect.height - GRID_BOTTOM;
+    const plotHeight = plotBottom - GRID_TOP;
+    if (plotHeight <= 0 || y < GRID_TOP || y > plotBottom || x < 0 || x > rect.width) {
+      return null;
+    }
+    const targetIndices =
+      x < GRID_LEFT ? [0] : x > rect.width - GRID_RIGHT ? [1] : [0, 1];
+    const ratioFromBottom = Math.max(0, Math.min(1, (plotBottom - y) / plotHeight));
+    return { targetIndices, y, plotHeight, ratioFromBottom };
+  }
+
+  function ensureAxisManualRange(idx) {
+    const st = axisStates[idx];
+    if (st.min === null || st.max === null || st.autoFit) {
+      st.min = autoBounds[idx].min;
+      st.max = autoBounds[idx].max;
+    }
+    st.autoFit = false;
+  }
+
+  function zoomAxisByFactor(idx, factor, ratioFromBottom) {
+    const st = axisStates[idx];
+    ensureAxisManualRange(idx);
+    const oldSpan = Math.max(st.minZoomSpan, st.max - st.min);
+    const anchor = st.min + ratioFromBottom * oldSpan;
+    const newSpan = Math.max(st.minZoomSpan, oldSpan * factor);
+    let newMin = anchor - ratioFromBottom * newSpan;
+    if (st.floorMin !== null && newMin < st.floorMin) {
+      newMin = st.floorMin;
+    }
+    st.min = Number(newMin.toFixed(6));
+    st.max = Number((newMin + newSpan).toFixed(6));
+  }
+
+  containerEl.addEventListener(
+    "wheel",
+    (ev) => {
+      if (!hasBaseOption || ev.deltaY === 0) return;
+      const zone = resolvePointerZone(ev.clientX, ev.clientY);
+      if (!zone) return;
+      ev.preventDefault();
+      const factor = ev.deltaY < 0 ? ZOOM_IN_FACTOR : ZOOM_OUT_FACTOR;
+      for (const idx of zone.targetIndices) {
+        zoomAxisByFactor(idx, factor, zone.ratioFromBottom);
+      }
+      applyAxisBoundsOption();
+    },
+    { passive: false }
+  );
+
+  containerEl.addEventListener("mousedown", (ev) => {
+    if (!hasBaseOption || ev.button !== 0) return;
+    const zone = resolvePointerZone(ev.clientX, ev.clientY);
+    if (!zone) return;
+    dragState = {
+      targetIndices: zone.targetIndices,
+      startY: zone.y,
+      plotHeight: zone.plotHeight,
+      snapshots: zone.targetIndices.map((idx) => {
+        ensureAxisManualRange(idx);
+        return { idx, min: axisStates[idx].min, max: axisStates[idx].max };
+      }),
+    };
+  });
+
+  const handleWindowMouseMove = (ev) => {
+    if (!dragState) return;
+    const rect = containerEl.getBoundingClientRect();
+    const dy = ev.clientY - rect.top - dragState.startY;
+    for (const snap of dragState.snapshots) {
+      const st = axisStates[snap.idx];
+      const span = snap.max - snap.min;
+      const deltaVal = (dy / dragState.plotHeight) * span;
+      let newMin = snap.min + deltaVal;
+      if (st.floorMin !== null && newMin < st.floorMin) {
+        newMin = st.floorMin;
+      }
+      st.min = Number(newMin.toFixed(6));
+      st.max = Number((newMin + span).toFixed(6));
+    }
+    applyAxisBoundsOption();
+  };
+
+  const clearDragState = () => {
+    dragState = null;
+  };
+
+  window.addEventListener("mousemove", handleWindowMouseMove);
+  window.addEventListener("mouseup", clearDragState);
+
+  containerEl.addEventListener("mousemove", (ev) => {
+    if (dragState) {
+      containerEl.style.cursor = "grabbing";
+      return;
+    }
+    const zone = resolvePointerZone(ev.clientX, ev.clientY);
+    containerEl.style.cursor = zone && zone.targetIndices.length === 1 ? "ns-resize" : "";
+  });
+
+  containerEl.addEventListener("dblclick", (ev) => {
+    if (!hasBaseOption) return;
+    const zone = resolvePointerZone(ev.clientX, ev.clientY);
+    if (!zone) return;
+    for (const idx of zone.targetIndices) {
+      axisStates[idx].autoFit = true;
+    }
+    refreshAutoBounds();
+    applyAxisBoundsOption();
+  });
 
   chart.on("updateAxisPointer", (ev) => {
     const axisVal = ev.axesInfo && ev.axesInfo[0] ? ev.axesInfo[0].value : null;
@@ -96,12 +270,22 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       onHoverSlotTs(axisSlotTsMap[axisVal]);
     }
   });
-  containerEl.addEventListener("mouseleave", () => onHoverSlotTs(null));
+  containerEl.addEventListener("mouseleave", () => {
+    containerEl.style.cursor = "";
+    onHoverSlotTs(null);
+  });
 
   function update(ticks, tier) {
     if (!ticks || ticks.length === 0) {
       axisSlotTsMap = [];
+      lastNetSamples = [];
+      lastAdSamples = [];
       hasBaseOption = false;
+      for (const st of axisStates) {
+        st.autoFit = true;
+        st.min = null;
+        st.max = null;
+      }
       chart.clear();
       return;
     }
@@ -111,8 +295,9 @@ export function initMainChart(containerEl, onHoverSlotTs) {
     const categories = [];
     const barValues = [];
     const netLine = [];
-    const kpLine = [];
-    const kqLine = [];
+    const adLine = [];
+    const netSamples = [];
+    const adSamples = [];
     const nextSlotMap = [];
 
     const startTs = ticks[0].slot_ts;
@@ -128,8 +313,12 @@ export function initMainChart(containerEl, onHoverSlotTs) {
           itemStyle: { color: d.net >= 0 ? "rgba(153,27,27,0.78)" : "rgba(6,95,70,0.78)" },
         });
         netLine.push(d.net);
-        kpLine.push(Number((d.kp_ratio * 100).toFixed(2)));
-        kqLine.push(Number((d.kq_ratio * 100).toFixed(2)));
+        netSamples.push(d.net);
+        const adVal = d.ad_ratio ?? null;
+        adLine.push(adVal);
+        if (adVal !== null) {
+          adSamples.push(adVal);
+        }
         nextSlotMap.push(d.slot_ts);
       } else {
         const dt = new Date(ts * 1000);
@@ -138,22 +327,21 @@ export function initMainChart(containerEl, onHoverSlotTs) {
         );
         barValues.push(null);
         netLine.push(null);
-        kpLine.push(null);
-        kqLine.push(null);
+        adLine.push(null);
         nextSlotMap.push(null);
       }
     }
 
     axisSlotTsMap = nextSlotMap;
-    // Fixed full-market Net bound (2600 covers entire KRX universe) prevents Y-axis rescaling bounce
-    const maxObserved = Math.max(2600, ...ticks.map((t) => Math.abs(t.net)));
-    const yBound = maxObserved > 2600 ? Math.ceil(maxObserved / 500) * 500 : 2600;
+    lastNetSamples = netSamples;
+    lastAdSamples = adSamples;
+    refreshAutoBounds();
 
-    // Merge update (no notMerge=true) preserves active crosshair, legend toggle state, and tooltip
+    // Merge update preserves active crosshair, legend toggle state, tooltip, and manual Y-axis zoom
     chart.setOption({
       xAxis: { data: categories },
-      yAxis: [{ min: -yBound, max: yBound }, {}],
-      series: [{ data: barValues }, { data: netLine }, { data: kpLine }, { data: kqLine }],
+      yAxis: buildYAxisPatch(),
+      series: [{ data: barValues }, { data: netLine }, { data: adLine }],
     });
   }
 

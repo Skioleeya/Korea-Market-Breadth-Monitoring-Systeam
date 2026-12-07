@@ -1,3 +1,6 @@
+const MIN_SYMMETRIC_BOUND = 5;
+const BOUND_PAD_RATIO = 1.2;
+
 export function initLimitChart(containerEl, onHoverSlotTs) {
   const chart = window.echarts.init(containerEl, null, { renderer: "canvas" });
   chart.group = "krx";
@@ -5,15 +8,22 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
   let axisSlotTsMap = [];
   let hasBaseOption = false;
 
+  const seriesMeta = [
+    { name: "KP 涨停", color: "rgba(248, 113, 113, 0.90)", radius: [2, 2, 0, 0] },
+    { name: "KQ 涨停", color: "rgba(220, 38, 38, 0.72)", radius: [2, 2, 0, 0] },
+    { name: "KP 跌停", color: "rgba(52, 211, 153, 0.90)", radius: [0, 0, 2, 2] },
+    { name: "KQ 跌停", color: "rgba(16, 185, 129, 0.68)", radius: [0, 0, 2, 2] },
+  ];
+
   function ensureBaseOption() {
     if (hasBaseOption) return;
     chart.setOption({
       animation: false,
-      grid: { left: 46, right: 18, top: 30, bottom: 26 },
+      grid: { left: 46, right: 18, top: 38, bottom: 26 },
       legend: {
-        top: 0,
+        top: 2,
         textStyle: { color: "#cbd5e1", fontSize: 11 },
-        data: ["KP 涨停", "KQ 涨停", "KP 跌停", "KQ 跌停"],
+        data: seriesMeta.map((m) => m.name),
       },
       tooltip: {
         trigger: "axis",
@@ -21,6 +31,17 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
         backgroundColor: "#111827",
         borderColor: "#334155",
         textStyle: { color: "#e2e8f0", fontSize: 12 },
+        formatter(params) {
+          if (!Array.isArray(params) || params.length === 0) return "";
+          const header = params[0].axisValueLabel || "";
+          const lines = params.map((p) => {
+            if (p.value === null || p.value === undefined) {
+              return `${p.marker} ${p.seriesName}: -`;
+            }
+            return `${p.marker} ${p.seriesName}: <b>${Math.abs(Number(p.value))}</b>`;
+          });
+          return [header, ...lines].join("<br/>");
+        },
       },
       xAxis: {
         type: "category",
@@ -30,43 +51,36 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
       },
       yAxis: {
         type: "value",
-        axisLabel: { color: "#94a3b8", fontFamily: "monospace", fontSize: 11 },
+        min: -MIN_SYMMETRIC_BOUND,
+        max: MIN_SYMMETRIC_BOUND,
+        minInterval: 1,
+        axisLabel: {
+          color: "#94a3b8",
+          fontFamily: "monospace",
+          fontSize: 11,
+          formatter: (val) => String(Math.abs(val)),
+        },
         splitLine: { lineStyle: { color: "#1e2532" } },
       },
-      series: [
-        {
-          name: "KQ 涨停",
-          type: "bar",
-          stack: "limits",
-          barMaxWidth: 10,
-          itemStyle: { color: "#991b1b" },
-          data: [],
-        },
-        {
-          name: "KP 涨停",
-          type: "bar",
-          stack: "limits",
-          barMaxWidth: 10,
-          itemStyle: { color: "#e06c75" },
-          data: [],
-        },
-        {
-          name: "KQ 跌停",
-          type: "bar",
-          stack: "limits",
-          barMaxWidth: 10,
-          itemStyle: { color: "#065f46" },
-          data: [],
-        },
-        {
-          name: "KP 跌停",
-          type: "bar",
-          stack: "limits",
-          barMaxWidth: 10,
-          itemStyle: { color: "#10b981" },
-          data: [],
-        },
-      ],
+      series: seriesMeta.map((m, idx) => ({
+        name: m.name,
+        type: "bar",
+        stack: "limits",
+        barMaxWidth: 8,
+        barCategoryGap: "28%",
+        itemStyle: { color: m.color, borderRadius: m.radius },
+        markLine:
+          idx === 0
+            ? {
+                silent: true,
+                symbol: "none",
+                lineStyle: { color: "#475569", width: 1.2 },
+                label: { show: false },
+                data: [{ yAxis: 0 }],
+              }
+            : undefined,
+        data: [],
+      })),
     });
     hasBaseOption = true;
   }
@@ -95,6 +109,7 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
     const kpLo = [];
     const kqLo = [];
     const nextSlotMap = [];
+    let maxExtreme = 0;
 
     const startTs = ticks[0].slot_ts;
     const endTs = ticks[ticks.length - 1].slot_ts;
@@ -108,6 +123,7 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
         kqUp.push(d.kq_up);
         kpLo.push(-d.kp_lo);
         kqLo.push(-d.kq_lo);
+        maxExtreme = Math.max(maxExtreme, d.kp_up + d.kq_up, d.kp_lo + d.kq_lo);
         nextSlotMap.push(d.slot_ts);
       } else {
         const dt = new Date(ts * 1000);
@@ -123,9 +139,12 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
     }
 
     axisSlotTsMap = nextSlotMap;
+    const yBound = Math.max(MIN_SYMMETRIC_BOUND, Math.ceil(maxExtreme * BOUND_PAD_RATIO));
+
     chart.setOption({
       xAxis: { data: categories },
-      series: [{ data: kqUp }, { data: kpUp }, { data: kqLo }, { data: kpLo }],
+      yAxis: { min: -yBound, max: yBound },
+      series: [{ data: kpUp }, { data: kqUp }, { data: kpLo }, { data: kqLo }],
     });
   }
 
