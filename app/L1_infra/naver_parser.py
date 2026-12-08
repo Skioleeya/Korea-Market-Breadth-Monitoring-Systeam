@@ -170,7 +170,7 @@ def _classify_single_market_phase(entry: dict[str, Any], market: str) -> tuple[s
             return today_date, True, "REGULAR_OPEN", session_type, detail_type
         if norm_detail == "preopen":
             return today_date, True, "PREOPEN", session_type, detail_type
-        if norm_detail == "close":
+        if norm_detail in ("close", "break"):
             return today_date, True, "REGULAR_CLOSED", session_type, detail_type
 
     if norm_session == "aftermarket":

@@ -343,6 +343,15 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       }
     }
 
+    const MIN_MAIN_CHART_SLOTS = 30;
+    while (categories.length < MIN_MAIN_CHART_SLOTS) {
+      categories.push("");
+      barValues.push(null);
+      netLine.push(null);
+      adLine.push(null);
+      nextSlotMap.push(null);
+    }
+
     prevClosedTicks = closedTicks;
     axisSlotTsMap = nextSlotMap;
     lastNetSamples = netSamples;
