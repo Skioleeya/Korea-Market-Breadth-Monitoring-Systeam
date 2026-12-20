@@ -1,6 +1,6 @@
-# Python >=3.12,<3.14
-exchange-calendars==4.13.4
+# Python >=3.11,<3.14 (1C 1G lightweight GCP runtime)
 fastapi==0.165.2
+holidays==0.111
 httpx==0.29.0
 pyyaml==6.0.4
 uvicorn==0.55.0

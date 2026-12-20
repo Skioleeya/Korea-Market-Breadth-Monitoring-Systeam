@@ -45,7 +45,7 @@ class CollectorHealthSnapshot:
 class CollectOrchestrator:
     """
     Coordinates KRX calendar wake-up, Naver authoritative status alignment,
-    15s grid-aligned collection, SQLite persistence, archiving, and callback emission.
+    5s grid-aligned collection, SQLite persistence, archiving, and callback emission.
     """
 
     def __init__(
@@ -58,6 +58,7 @@ class CollectOrchestrator:
         day_buffer: DayBuffer,
         clock: SessionStateMachine,
         archive_job: ArchiveJob,
+        retain_hot_days: int,
         on_tick: OnTickCallback,
         on_status: OnStatusCallback,
         now_fn: Callable[[], float] = time.time,
@@ -71,6 +72,7 @@ class CollectOrchestrator:
         self._buffer = day_buffer
         self._clock = clock
         self._archive_job = archive_job
+        self._retain_hot_days = retain_hot_days
         self._on_tick = on_tick
         self._on_status = on_status
         self._now_fn = now_fn
@@ -82,10 +84,12 @@ class CollectOrchestrator:
         return datetime.fromtimestamp(self._now_fn(), tz=self._tz)
 
     def bootstrap_from_storage(self) -> None:
-        """Restore today's ticks from SQLite into DayBuffer and backfill unarchived past days."""
+        """Restore today's ticks from SQLite into DayBuffer, backfill archives, and prune old rows."""
         today_str = self._now_kst_dt().date().isoformat()
-        self._calendar.assert_date_covered(self._now_kst_dt().date())
         self._archive_job.backfill_unarchived_past_days(current_kst_date=today_str)
+        self._archive_job.prune_archived_hot_rows(
+            retain_hot_days=self._retain_hot_days, current_kst_date=today_str
+        )
         existing_ticks = self._repo.fetch_ticks_by_date(today_str)
         self._buffer.reset_for_date(today_str, existing_ticks)
         if existing_ticks:
@@ -187,6 +191,9 @@ class CollectOrchestrator:
             self._next_slot_ts = None
             trade_date = self._buffer.trade_date or today_str
             self._archive_job.archive_trade_date(trade_date)
+            self._archive_job.prune_archived_hot_rows(
+                retain_hot_days=self._retain_hot_days, current_kst_date=today_str
+            )
             prev = self._clock.state
             self._clock.mark_archived_to_idle()
             self._emit_status_if_changed(prev)
@@ -242,6 +249,10 @@ class CollectOrchestrator:
         except UpstreamTransientError as exc:
             logger.error("时隙 %s 抓取瞬态失败: %s", slot_ts, exc)
             new_state = self._clock.apply_transient_failure(now_ts=slot_ts)
+            if new_state == "CLOSED":
+                self._next_slot_ts = None
+                self._emit_status_if_changed(prev_state, str(exc))
+                return 0.0
             if new_state != prev_state:
                 self._emit_status_if_changed(prev_state, str(exc))
             return max(0.0, self._next_slot_ts - self._now_fn())

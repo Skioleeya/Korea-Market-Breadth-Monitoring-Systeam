@@ -65,6 +65,7 @@ class StorageConfig:
     sqlite_path: str
     archive_dir: str
     busy_timeout_ms: int
+    retain_hot_days: int
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,7 @@ class ServerConfig:
     max_sse_clients: int
     subscriber_queue_size: int
     auth_enabled: bool
+    auth_secrets_path: str
 
 
 def _reject_cross_references(node: Any, file_label: str) -> None:
@@ -292,11 +294,16 @@ def load_health_config(path: Path) -> HealthConfig:
 def load_storage_config(path: Path) -> StorageConfig:
     label = path.as_posix()
     raw = _read_yaml_mapping(path)
-    _reject_extra_keys(raw, {"sqlite_path", "archive_dir", "busy_timeout_ms"}, label)
+    _reject_extra_keys(
+        raw,
+        {"sqlite_path", "archive_dir", "busy_timeout_ms", "retain_hot_days"},
+        label,
+    )
     return StorageConfig(
         sqlite_path=_require_str(raw, "sqlite_path", label),
         archive_dir=_require_str(raw, "archive_dir", label),
         busy_timeout_ms=_require_int(raw, "busy_timeout_ms", label, min_val=1),
+        retain_hot_days=_require_int(raw, "retain_hot_days", label, min_val=1),
     )
 
 
@@ -305,7 +312,14 @@ def load_server_config(path: Path) -> ServerConfig:
     raw = _read_yaml_mapping(path)
     _reject_extra_keys(
         raw,
-        {"host", "port", "max_sse_clients", "subscriber_queue_size", "auth_enabled"},
+        {
+            "host",
+            "port",
+            "max_sse_clients",
+            "subscriber_queue_size",
+            "auth_enabled",
+            "auth_secrets_path",
+        },
         label,
     )
     port = _require_int(raw, "port", label, min_val=1)
@@ -317,4 +331,5 @@ def load_server_config(path: Path) -> ServerConfig:
         max_sse_clients=_require_int(raw, "max_sse_clients", label, min_val=1),
         subscriber_queue_size=_require_int(raw, "subscriber_queue_size", label, min_val=1),
         auth_enabled=_require_bool(raw, "auth_enabled", label),
+        auth_secrets_path=_require_str(raw, "auth_secrets_path", label),
     )

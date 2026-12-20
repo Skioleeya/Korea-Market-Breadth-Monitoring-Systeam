@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-import exchange_calendars as xcals
-import pandas as pd
+import holidays
+
+KRX_REGULAR_OPEN = time(9, 0, 0)
+KRX_FIRST_SESSION_OPEN = time(10, 0, 0)
+KRX_REGULAR_CLOSE = time(15, 30, 0)
 
 
 class CalendarCoverageError(RuntimeError):
-    """Raised when the requested date exceeds exchange_calendars precomputed bounds."""
+    """Raised when the requested calendar configuration is unsupported."""
 
 
 @dataclass(frozen=True)
@@ -21,30 +24,45 @@ class CalendarDaySchedule:
 
 
 class KrxTradingCalendar:
-    """Thin wrapper around exchange_calendars XKRX used solely for wake-up pre-scheduling."""
+    """
+    Lightweight KRX equity trading calendar backed by `holidays.financial_holidays("XKRX")`
+    (zero pandas/numpy dependency for 1GB e2-micro stability and no expiry cliff).
+    Naver Finance `marketStatus` remains authoritative for unannounced holidays or Suneung delay.
+    """
 
     def __init__(self, *, calendar_name: str, timezone_name: str) -> None:
+        supported = set(holidays.list_supported_financial())
+        if calendar_name not in supported:
+            raise CalendarCoverageError(
+                f"不支持的交易所日历: {calendar_name!r}，可选包含 XKRX"
+            )
+        self._calendar_name = calendar_name
         self._tz = ZoneInfo(timezone_name)
-        self._cal = xcals.get_calendar(calendar_name)
-        self._first_date: date = self._cal.first_session.date()
-        self._last_date: date = self._cal.last_session.date()
+        self._holidays = holidays.financial_holidays(calendar_name, years=range(2020, 2035))
 
     @property
     def library_version(self) -> str:
-        return str(xcals.__version__)
+        return f"holidays-{holidays.__version__}"
 
-    def assert_date_covered(self, target_date: date) -> None:
-        if target_date < self._first_date or target_date > self._last_date:
-            raise CalendarCoverageError(
-                f"日期 {target_date.isoformat()} 超出日历预计算覆盖范围 "
-                f"[{self._first_date.isoformat()}, {self._last_date.isoformat()}]"
-            )
+    def _ensure_year_loaded(self, year: int) -> None:
+        if year not in self._holidays.years:
+            self._holidays.years.add(year)
+
+    def _is_trading_day(self, target_date: date) -> bool:
+        self._ensure_year_loaded(target_date.year)
+        return target_date.weekday() < 5 and target_date not in self._holidays
+
+    def _is_first_session_of_year(self, target_date: date) -> bool:
+        probe = date(target_date.year, 1, 1)
+        while probe < target_date:
+            if self._is_trading_day(probe):
+                return False
+            probe += timedelta(days=1)
+        return True
 
     def get_day_schedule(self, target_date: date) -> CalendarDaySchedule:
-        self.assert_date_covered(target_date)
         date_str = target_date.isoformat()
-        ts_label = pd.Timestamp(date_str)
-        if not bool(self._cal.is_session(ts_label)):
+        if not self._is_trading_day(target_date):
             return CalendarDaySchedule(
                 trade_date=date_str,
                 is_session=False,
@@ -52,8 +70,13 @@ class KrxTradingCalendar:
                 close_ts=None,
             )
 
-        open_dt: datetime = self._cal.session_open(ts_label).to_pydatetime().astimezone(self._tz)
-        close_dt: datetime = self._cal.session_close(ts_label).to_pydatetime().astimezone(self._tz)
+        open_clock = (
+            KRX_FIRST_SESSION_OPEN
+            if target_date.month == 1 and self._is_first_session_of_year(target_date)
+            else KRX_REGULAR_OPEN
+        )
+        open_dt = datetime.combine(target_date, open_clock, tzinfo=self._tz)
+        close_dt = datetime.combine(target_date, KRX_REGULAR_CLOSE, tzinfo=self._tz)
         return CalendarDaySchedule(
             trade_date=date_str,
             is_session=True,

@@ -49,7 +49,7 @@ def _row_to_raw_tick(row: sqlite3.Row) -> RawTick:
 
 
 class SqliteTickRepository:
-    """Synchronous SQLite WAL repository storing 15s ground-truth breadth ticks."""
+    """Synchronous SQLite WAL repository storing 5s ground-truth breadth ticks."""
 
     def __init__(self, db_path: Path, *, busy_timeout_ms: int) -> None:
         if busy_timeout_ms <= 0:
@@ -128,3 +128,12 @@ class SqliteTickRepository:
             "SELECT DISTINCT trade_date FROM breadth_ticks ORDER BY trade_date ASC"
         )
         return [str(r["trade_date"]) for r in cursor.fetchall()]
+
+    def delete_ticks_for_date(self, trade_date: str) -> int:
+        """Delete hot rows for a single archived trade_date."""
+        with self._conn:
+            cursor = self._conn.execute(
+                "DELETE FROM breadth_ticks WHERE trade_date = ?",
+                (trade_date,),
+            )
+        return int(cursor.rowcount)

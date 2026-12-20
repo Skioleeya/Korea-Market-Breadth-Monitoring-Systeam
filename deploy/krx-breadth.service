@@ -1,5 +1,5 @@
 [Unit]
-Description=KRX Market Breadth Monitor Pro (Single Worker)
+Description=KRX Market Breadth Monitor Pro (GCP e2-micro Single Worker)
 After=network-online.target
 Wants=network-online.target
 
@@ -8,10 +8,12 @@ Type=simple
 User=www-data
 Group=www-data
 WorkingDirectory=/opt/krx-breadth-monitor
-ExecStart=/opt/krx-breadth-monitor/.venv/bin/python -m uvicorn app.L3_api.main:app --host 127.0.0.1 --port 8000 --workers 1
+ExecStart=/opt/krx-breadth-monitor/.venv/bin/python -m uvicorn app.L3_api.main:app --host 127.0.0.1 --port 8080 --workers 1 --no-access-log
 Restart=always
 RestartSec=5
+MemoryHigh=220M
 MemoryMax=300M
+CPUQuota=80%
 
 [Install]
 WantedBy=multi-user.target

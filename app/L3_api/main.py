@@ -31,6 +31,7 @@ from app.L1_infra.config_loader import (
     load_upstream_config,
 )
 from app.L1_infra.naver_client import NaverClient
+from app.L1_infra.secrets_store import AuthSecrets, load_auth_secrets
 from app.L1_infra.sqlite_repo import SqliteTickRepository
 from app.L1_infra.trading_calendar import KrxTradingCalendar
 from app.L2_service.archive_job import ArchiveJob
@@ -39,6 +40,7 @@ from app.L2_service.collect_loop import CollectOrchestrator
 from app.L2_service.day_buffer import DayBuffer
 from app.L2_service.session_clock import ClockTimingPolicy, SessionStateMachine
 from app.L3_api.auth_hook import verify_request_access
+from app.L3_api.routes_auth import router as auth_router
 from app.L3_api.routes_rest import router as rest_router
 from app.L3_api.routes_stream import router as stream_router
 
@@ -54,6 +56,7 @@ class AppRuntime:
     health_cfg: HealthConfig
     storage_cfg: StorageConfig
     server_cfg: ServerConfig
+    auth_secrets: AuthSecrets | None
     tier_rule: TierAggregationRule
     archive_dir: Path
     repo: SqliteTickRepository
@@ -116,6 +119,12 @@ def build_runtime(
 
     sqlite_path = _resolve_storage_path(project_root, storage_cfg.sqlite_path)
     archive_dir = _resolve_storage_path(project_root, storage_cfg.archive_dir)
+    auth_secrets_path = _resolve_storage_path(project_root, server_cfg.auth_secrets_path)
+    auth_secrets = (
+        load_auth_secrets(auth_secrets_path)
+        if server_cfg.auth_enabled and auth_secrets_path.is_file()
+        else None
+    )
 
     repo = SqliteTickRepository(sqlite_path, busy_timeout_ms=storage_cfg.busy_timeout_ms)
     calendar = KrxTradingCalendar(
@@ -148,6 +157,7 @@ def build_runtime(
         day_buffer=day_buffer,
         clock=clock,
         archive_job=archive_job,
+        retain_hot_days=storage_cfg.retain_hot_days,
         on_tick=lambda t: broadcaster.publish_tick_from_buffer(t, day_buffer),
         on_status=lambda st, rsn, last_ts, next_ts: broadcaster.publish_status(
             session_status=st,
@@ -166,6 +176,7 @@ def build_runtime(
         health_cfg=health_cfg,
         storage_cfg=storage_cfg,
         server_cfg=server_cfg,
+        auth_secrets=auth_secrets,
         tier_rule=tier_rule,
         archive_dir=archive_dir,
         repo=repo,
@@ -213,6 +224,7 @@ def create_app(
             runtime.repo.close()
 
     fastapi_app = FastAPI(title="KRX Breadth Monitor Pro", lifespan=lifespan)
+    fastapi_app.include_router(auth_router)
     fastapi_app.include_router(rest_router)
     fastapi_app.include_router(stream_router)
 

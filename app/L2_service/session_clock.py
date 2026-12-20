@@ -159,7 +159,7 @@ class SessionStateMachine:
         calendar_close_ts: int | None,
     ) -> tuple[SessionState, bool]:
         """
-        Process a successful 15s poll during LIVE / STALE / CLOSING.
+        Process a successful 5s poll during LIVE / STALE / CLOSING.
         Returns `(new_state, is_close_final_tick)`.
         """
         if self._state not in ("LIVE", "STALE", "CLOSING"):
@@ -182,9 +182,9 @@ class SessionStateMachine:
             if self._closing_entered_ts is None:
                 self._closing_entered_ts = slot_ts
             if slot_ts - self._closing_entered_ts > self._policy.close_final_deadline_sec:
-                self.enter_halted(
-                    f"超过收盘终值等待上限 ({self._policy.close_final_deadline_sec}s) Naver 仍未闭合常规盘"
-                )
+                # Force CLOSED so collected intraday ticks still archive instead of stalling in HALTED
+                self._state = "CLOSED"
+                self._closing_entered_ts = None
                 return self._state, False
             self._state = "CLOSING"
             return self._state, False
@@ -193,16 +193,16 @@ class SessionStateMachine:
         return self._state, False
 
     def apply_transient_failure(self, *, now_ts: int) -> SessionState:
-        """Record timeout / 5xx failure; mark STALE after threshold and enforce CLOSING deadline."""
+        """Record timeout / 429 / 5xx failure; mark STALE after threshold and close past deadline."""
         self._consecutive_failures += 1
         if (
             self._state == "CLOSING"
             and self._closing_entered_ts is not None
             and (now_ts - self._closing_entered_ts) > self._policy.close_final_deadline_sec
         ):
-            return self.enter_halted(
-                f"CLOSING 阶段连续超时且超过收盘终值截止时间 ({self._policy.close_final_deadline_sec}s)"
-            )
+            self._state = "CLOSED"
+            self._closing_entered_ts = None
+            return self._state
 
         if (
             self._state == "LIVE"

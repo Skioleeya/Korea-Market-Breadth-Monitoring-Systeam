@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date, timedelta
 from pathlib import Path
 
 from app.L1_infra.archive_reader import archive_exists
@@ -20,6 +21,17 @@ class ArchiveJob:
         if not ticks:
             return None
         return write_day_archive_gz(self._archive_dir, trade_date, ticks)
+
+    def prune_archived_hot_rows(self, *, retain_hot_days: int, current_kst_date: str) -> int:
+        """Delete SQLite hot rows older than `retain_hot_days` only if a .json.gz archive exists."""
+        if retain_hot_days < 1:
+            raise ValueError(f"retain_hot_days must be >= 1, got {retain_hot_days}")
+        cutoff = (date.fromisoformat(current_kst_date) - timedelta(days=retain_hot_days)).isoformat()
+        deleted = 0
+        for db_date in self._repo.list_distinct_dates():
+            if db_date < cutoff and archive_exists(self._archive_dir, db_date):
+                deleted += self._repo.delete_ticks_for_date(db_date)
+        return deleted
 
     def backfill_unarchived_past_days(self, *, current_kst_date: str) -> list[str]:
         """

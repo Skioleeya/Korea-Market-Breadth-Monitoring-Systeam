@@ -84,8 +84,10 @@ class NaverClient:
         elapsed_ms = self._elapsed_ms(started)
         code = response.status_code
 
-        if code in (HTTP_FORBIDDEN, HTTP_TOO_MANY_REQUESTS):
+        if code == HTTP_FORBIDDEN:
             raise UpstreamContractError(f"{label} 触发上游风控封禁 HTTP {code}")
+        if code == HTTP_TOO_MANY_REQUESTS:
+            raise UpstreamTransientError(f"{label} 触发上游限流重试 HTTP {code}")
         if code >= HTTP_SERVER_ERROR_MIN:
             raise UpstreamTransientError(f"{label} 上游服务端临时错误 HTTP {code}")
         if code != HTTP_OK:
