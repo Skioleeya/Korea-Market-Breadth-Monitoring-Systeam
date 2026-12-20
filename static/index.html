@@ -4,7 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>韩股广度监控系统 (Pro)</title>
-  <link rel="stylesheet" href="/static/app.css" />
+  <link rel="stylesheet" href="/static/app.css?v=20261220a" />
+  <link rel="stylesheet" href="/static/calendar.css?v=20261220a" />
+  <link rel="stylesheet" href="/static/cockpit.css?v=20261220c" />
 </head>
 <body>
   <div class="page-shell">
@@ -48,11 +50,20 @@
         </div>
 
         <div class="ctrl-bottom">
-          <div class="ctrl-group">
-            <span class="ctrl-label">历史归档:</span>
-            <select id="archiveSelect" disabled class="pro-select">
-              <option value="">暂无历史归档</option>
-            </select>
+          <div class="ctrl-group calendar-picker-wrap">
+            <span class="ctrl-label">回测日期:</span>
+            <button
+              type="button"
+              id="archiveCalBtn"
+              class="pro-select cal-trigger mono"
+              aria-haspopup="dialog"
+              aria-expanded="false"
+              disabled
+            >
+              <span class="cal-trigger-icon" aria-hidden="true">📅</span>
+              <span id="archiveCalLabel">暂无历史归档</span>
+            </button>
+            <div id="archiveCalPopover" class="pro-panel cal-popover hidden" role="dialog" aria-label="选择历史归档日期"></div>
           </div>
 
           <div class="status-badges">
@@ -65,7 +76,32 @@
               <span id="connStatusText">-- ms</span>
             </div>
             <button type="button" id="reconnectBtn" class="pro-btn">↻ 重连流</button>
+            <button type="button" id="logoutBtn" class="pro-btn btn-secondary">退出</button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Replay bar (hidden in live mode; shown only when clicking 回测) -->
+    <section id="replayControlBar" class="pro-panel replay-bar hidden" aria-label="回测动态推演控制条">
+      <div class="replay-bar-actions">
+        <button type="button" id="replayPlayBtn" class="pro-btn replay-btn-compact replay-btn-play">▶ 播放</button>
+        <button type="button" id="replayStepBtn" class="pro-btn btn-secondary replay-btn-compact">⏭ +1</button>
+        <button type="button" id="replayRestartBtn" class="pro-btn btn-secondary replay-btn-compact">↺ 从头</button>
+        <button type="button" id="replayFullBtn" class="pro-btn btn-secondary replay-btn-compact">全天</button>
+      </div>
+      <div class="replay-bar-timeline">
+        <span class="ctrl-label">时间游标:</span>
+        <input id="replayScrubber" type="range" min="0" max="0" value="0" step="1" class="replay-slider" disabled />
+        <span id="replayCursorText" class="replay-cursor-readout mono tabular-nums">KST --:--:-- (0/0)</span>
+      </div>
+      <div class="ctrl-group replay-bar-speed">
+        <span class="ctrl-label">倍速:</span>
+        <div class="seg-track">
+          <button type="button" data-speed="1" class="speed-btn seg-btn replay-btn-compact">1x</button>
+          <button type="button" data-speed="5" class="speed-btn seg-btn replay-btn-compact active">5x</button>
+          <button type="button" data-speed="20" class="speed-btn seg-btn replay-btn-compact">20x</button>
+          <button type="button" data-speed="60" class="speed-btn seg-btn replay-btn-compact">60x</button>
         </div>
       </div>
     </section>
@@ -128,7 +164,7 @@
     </section>
 
     <!-- Row 3: 主图 Net Breadth & Market Split -->
-    <section class="section-block">
+    <section class="section-block chart-stage-main">
       <div class="section-bar">
         <span class="section-label">Net Breadth &amp; Market Split (日内净广度与双市结构)</span>
         <span id="hoverReadoutMain" class="muted mono tabular-nums">净广度 · 双市剪刀差</span>
@@ -141,7 +177,7 @@
     </section>
 
     <!-- Row 4: 底部双副图 -->
-    <section class="sub-charts-grid">
+    <section class="sub-charts-grid chart-stage-sub">
       <div class="section-block">
         <div class="section-bar">
           <span class="section-label">Limit Board (±30% Extreme Moves)</span>
@@ -169,7 +205,7 @@
 
   </div>
 
-  <script src="/static/lib/echarts.min.js"></script>
-  <script type="module" src="/static/js/boot.js"></script>
+  <script src="/static/lib/echarts.min.js?v=20261220a"></script>
+  <script type="module" src="/static/js/boot.js?v=20261220a"></script>
 </body>
 </html>

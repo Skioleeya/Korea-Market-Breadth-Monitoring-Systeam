@@ -1,11 +1,18 @@
-import { createStateStore } from "./state_store.js";
-import { fetchArchiveDates, fetchArchivedDay, fetchHealthInfo } from "./rest_client.js";
-import { createStreamClient } from "./stream_client.js";
-import { renderCountdown, renderKpiAndStatus } from "./kpi_panel.js";
-import { initMainChart } from "./chart_main.js";
-import { initLimitChart } from "./chart_limit.js";
-import { initAdvDecChart } from "./chart_advdec.js";
-import { MAIN_CHART_BUCKET_SEC } from "./kst_minute_bucket.js";
+import { createStateStore } from "./state_store.js?v=20261220a";
+import {
+  fetchArchiveDates,
+  fetchArchivedDay,
+  fetchHealthInfo,
+  logoutSession,
+} from "./rest_client.js?v=20261220a";
+import { createStreamClient } from "./stream_client.js?v=20261220a";
+import { renderCountdown, renderKpiAndStatus } from "./kpi_panel.js?v=20261220a";
+import { initMainChart } from "./chart_main.js?v=20261220a";
+import { initLimitChart } from "./chart_limit.js?v=20261220a";
+import { initAdvDecChart } from "./chart_advdec.js?v=20261220a";
+import { createArchiveCalendar } from "./archive_calendar.js?v=20261220a";
+import { createReplayPlayer } from "./replay_player.js?v=20261220a";
+import { MAIN_CHART_BUCKET_SEC } from "./kst_minute_bucket.js?v=20261220a";
 
 async function bootstrap() {
   const health = await fetchHealthInfo();
@@ -32,7 +39,6 @@ async function bootstrap() {
   const advDecView = initAdvDecChart(advDecEl, onChartHover);
 
   const syncChartGroupLink = (tier) => {
-    // Only connect the 1-min main chart to the sub-charts when all three share the same 60s X-axis
     mainView.chart.group = tier === MAIN_CHART_BUCKET_SEC ? "krx" : "krx_main";
     limitView.chart.group = "krx";
     advDecView.chart.group = "krx";
@@ -53,7 +59,6 @@ async function bootstrap() {
       const w = el.clientWidth;
       const h = el.clientHeight;
       if (w > 0 && h > 0 && (chart.getWidth() !== w || chart.getHeight() !== h)) {
-        // Call resize() without fixed dimensions so ECharts never locks a stale _opts.width
         chart.resize();
         anyResized = true;
       }
@@ -61,16 +66,11 @@ async function bootstrap() {
     return anyResized;
   };
 
-  // Defer resize outside ResizeObserver delivery via requestAnimationFrame to avoid
-  // Chromium ResizeObserver loop suppression when ECharts toggles wrapper display during resize
   const scheduleChartResize = () => {
-    if (resizeRafId) {
-      window.cancelAnimationFrame(resizeRafId);
-    }
+    if (resizeRafId) window.cancelAnimationFrame(resizeRafId);
     resizeRafId = window.requestAnimationFrame(() => {
       resizeRafId = 0;
       if (syncAllChartSizes()) {
-        // Re-check one frame later in case sibling grid tracks shifted after canvas update
         resizeRafId = window.requestAnimationFrame(() => {
           resizeRafId = 0;
           syncAllChartSizes();
@@ -80,14 +80,9 @@ async function bootstrap() {
   };
 
   if (typeof window.ResizeObserver === "function") {
-    const observer = new window.ResizeObserver(() => {
-      scheduleChartResize();
-    });
-    for (const { el } of chartViews) {
-      observer.observe(el);
-    }
+    const observer = new window.ResizeObserver(() => scheduleChartResize());
+    for (const { el } of chartViews) observer.observe(el);
   }
-
   window.addEventListener("resize", scheduleChartResize);
 
   let lastRenderedTicksRef = null;
@@ -95,7 +90,7 @@ async function bootstrap() {
   let lastRenderedSessionStatus = null;
   let lastRenderedNextSlotTs = null;
 
-  store.subscribe((state) => {
+  store.subscribe((state, kind, payload) => {
     renderKpiAndStatus(state);
     renderCountdown(state);
     const seriesChanged =
@@ -113,8 +108,16 @@ async function bootstrap() {
       }
       if (seriesChanged) {
         syncAllChartSizes();
-        limitView.update(state.ticks, state.tier);
-        advDecView.update(state.ticks, state.tier);
+        if (kind === "tick" && payload) {
+          limitView.appendTicks([payload], state.tier, state.ticks);
+          advDecView.appendTicks([payload], state.tier, state.ticks);
+        } else if (kind === "replay_step" && Array.isArray(payload)) {
+          limitView.appendTicks(payload, state.tier, state.ticks);
+          advDecView.appendTicks(payload, state.tier, state.ticks);
+        } else {
+          limitView.update(state.ticks, state.tier);
+          advDecView.update(state.ticks, state.tier);
+        }
       }
       mainView.update(state.ticks, state.tier, {
         sessionStatus: state.sessionStatus,
@@ -128,37 +131,67 @@ async function bootstrap() {
     }
   });
 
-  const archiveSelect = document.getElementById("archiveSelect");
   const reconnectBtn = document.getElementById("reconnectBtn");
+  const logoutBtn = document.getElementById("logoutBtn");
+  let lastLoadedReplayDate = null;
 
-  async function refreshArchiveDropdown() {
-    const dates = await fetchArchiveDates();
-    store.setArchiveDates(dates);
-    archiveSelect.innerHTML = "";
-    if (dates.length === 0) {
-      const opt = document.createElement("option");
-      opt.value = "";
-      opt.textContent = "暂无历史归档";
-      archiveSelect.appendChild(opt);
-      return;
-    }
-    for (const d of dates) {
-      const opt = document.createElement("option");
-      opt.value = d;
-      opt.textContent = d;
-      archiveSelect.appendChild(opt);
-    }
-    archiveSelect.value = store.getState().selectedArchiveDate;
+  const replayPlayer = createReplayPlayer({
+    barEl: document.getElementById("replayControlBar"),
+    playBtn: document.getElementById("replayPlayBtn"),
+    stepBtn: document.getElementById("replayStepBtn"),
+    restartBtn: document.getElementById("replayRestartBtn"),
+    fullBtn: document.getElementById("replayFullBtn"),
+    scrubberEl: document.getElementById("replayScrubber"),
+    cursorTextEl: document.getElementById("replayCursorText"),
+    speedBtns: Array.from(document.querySelectorAll(".speed-btn")),
+    onSlice: (tradeDate, sliceTicks) => store.applyReplaySlice(tradeDate, sliceTicks),
+    onAppend: (deltaTicks) => store.appendReplayTicks(deltaTicks),
+  });
+
+  const archiveCalendar = createArchiveCalendar({
+    triggerBtn: document.getElementById("archiveCalBtn"),
+    labelEl: document.getElementById("archiveCalLabel"),
+    popoverEl: document.getElementById("archiveCalPopover"),
+    onSelectDate: async (dateStr) => {
+      store.setSelectedArchiveDate(dateStr);
+      if (store.getState().mode === "replay") {
+        await loadCurrentReplay({ preservePosition: false });
+      }
+    },
+  });
+
+  function syncCalendarUi() {
+    const st = store.getState();
+    archiveCalendar.setState({
+      dates: st.archiveDates,
+      selectedDate: st.selectedArchiveDate,
+      enabled: st.mode === "replay",
+    });
   }
 
-  async function loadCurrentReplay() {
+  async function refreshArchiveDates() {
+    const dates = await fetchArchiveDates();
+    store.setArchiveDates(dates);
+    syncCalendarUi();
+  }
+
+  async function loadCurrentReplay({ preservePosition = false } = {}) {
     const st = store.getState();
     if (!st.selectedArchiveDate) {
-      store.applyReplayArchive({ trade_date: null, ticks: [] });
+      lastLoadedReplayDate = null;
+      replayPlayer.loadArchive(null, []);
       return;
     }
+    const prevSlotTs =
+      preservePosition && lastLoadedReplayDate === st.selectedArchiveDate && !replayPlayer.isAtEnd()
+        ? replayPlayer.currentSlotTs()
+        : null;
     const payload = await fetchArchivedDay(st.selectedArchiveDate, st.tier);
-    store.applyReplayArchive(payload);
+    lastLoadedReplayDate = st.selectedArchiveDate;
+    replayPlayer.loadArchive(payload.trade_date || st.selectedArchiveDate, payload.ticks || [], {
+      targetSlotTs: prevSlotTs,
+      preservePosition: prevSlotTs !== null,
+    });
   }
 
   document.querySelectorAll(".mode-btn").forEach((btn) => {
@@ -168,15 +201,17 @@ async function bootstrap() {
       store.setMode(mode);
 
       if (mode === "live") {
-        archiveSelect.disabled = true;
+        lastLoadedReplayDate = null;
+        replayPlayer.setActive(false);
         reconnectBtn.disabled = false;
+        syncCalendarUi();
         stream.connect(store.getState().tier);
       } else {
         stream.disconnect();
         reconnectBtn.disabled = true;
-        await refreshArchiveDropdown();
-        archiveSelect.disabled = store.getState().archiveDates.length === 0;
-        await loadCurrentReplay();
+        replayPlayer.setActive(true);
+        await refreshArchiveDates();
+        await loadCurrentReplay({ preservePosition: false });
       }
     });
   });
@@ -189,16 +224,9 @@ async function bootstrap() {
       if (store.getState().mode === "live") {
         stream.connect(tier);
       } else {
-        await loadCurrentReplay();
+        await loadCurrentReplay({ preservePosition: true });
       }
     });
-  });
-
-  archiveSelect.addEventListener("change", async (ev) => {
-    store.setSelectedArchiveDate(ev.target.value);
-    if (store.getState().mode === "replay") {
-      await loadCurrentReplay();
-    }
   });
 
   reconnectBtn.addEventListener("click", () => {
@@ -207,11 +235,17 @@ async function bootstrap() {
     }
   });
 
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", async () => {
+      await logoutSession();
+    });
+  }
+
   setInterval(() => {
     renderCountdown(store.getState());
   }, 1000);
 
-  await refreshArchiveDropdown();
+  await refreshArchiveDates();
   stream.connect(initialTier);
 }
 

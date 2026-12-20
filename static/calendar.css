@@ -1,0 +1,98 @@
+.calendar-picker-wrap { position: relative; }
+.cal-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 118px;
+  cursor: pointer;
+  justify-content: flex-start;
+}
+.cal-trigger:hover:not(:disabled) { border-color: #3f3f46; }
+.cal-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.cal-trigger-icon { font-size: 12px; line-height: 1; }
+
+.cal-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 284px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  z-index: 900;
+  background-color: #0d0d10;
+  border-color: #2c2c34;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cal-title { font-size: 13px; font-weight: 700; color: var(--text-main); }
+.cal-nav-btn {
+  border: 1px solid #27272a;
+  background-color: #141418;
+  color: var(--text-sub);
+  border-radius: 6px;
+  width: 28px;
+  height: 26px;
+  cursor: pointer;
+  font-size: 12px;
+}
+.cal-nav-btn:hover { border-color: #3f3f46; color: #ffffff; }
+
+.cal-weekdays, .cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+.cal-weekdays span { font-size: 11px; color: var(--text-muted); padding: 2px 0; }
+.cal-day {
+  position: relative;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 6px;
+  height: 30px;
+  font-size: 12px;
+  padding: 0;
+}
+.cal-day-disabled { color: #3f3f46; cursor: not-allowed; }
+.cal-day-outside.cal-day-disabled { color: #27272a; }
+.cal-day-available {
+  background-color: #151821;
+  border-color: #252b3b;
+  color: #f4f4f5;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cal-day-available.cal-day-outside { color: #a1a1aa; }
+.cal-day-available:hover { border-color: var(--color-accent); color: #ffffff; }
+.cal-day-selected, .cal-day-selected:hover {
+  background-color: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #ffffff;
+  box-shadow: 0 1px 8px rgba(37, 99, 235, 0.55);
+}
+
+.cal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #1f1f24;
+}
+.cal-latest-btn {
+  border: none;
+  background: transparent;
+  color: var(--color-accent);
+  font-size: 11px;
+  padding: 2px 4px;
+  cursor: pointer;
+}
+.cal-latest-btn:hover { text-decoration: underline; }

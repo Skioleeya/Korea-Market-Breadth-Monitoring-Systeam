@@ -2,11 +2,11 @@ import {
   computeAlignedAutoBounds,
   computeNiceBounds,
   formatAxisNumber,
-} from "./chart_axis_scale.js";
+} from "./chart_axis_scale.js?v=20261220a";
 import {
   aggregateToKstMinuteTimeline,
   areTickListsIdentical,
-} from "./kst_minute_bucket.js";
+} from "./kst_minute_bucket.js?v=20261220a";
 
 const GRID_LEFT = 64;
 const GRID_RIGHT = 64;
@@ -79,7 +79,7 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       grid: { left: GRID_LEFT, right: GRID_RIGHT, top: GRID_TOP, bottom: GRID_BOTTOM },
       legend: {
         top: 2,
-        textStyle: { color: "#ffffff", fontSize: 11 },
+        textStyle: { color: "#f4f4f5", fontSize: 12.5, fontWeight: 600 },
         data: ["Net Column", "Net Breadth", "A/D Ratio"],
       },
       tooltip: {
@@ -107,24 +107,24 @@ export function initMainChart(containerEl, onHoverSlotTs) {
       xAxis: {
         type: "category",
         data: [],
-        axisLine: { lineStyle: { color: "#2a2a2f" } },
-        axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
+        axisLine: { lineStyle: { color: "#3f3f46" } },
+        axisLabel: { color: "#f4f4f5", fontFamily: "monospace", fontSize: 13, fontWeight: 600 },
       },
       yAxis: [
         {
           type: "value",
           name: "Net",
           scale: true,
-          nameTextStyle: { color: "#ffffff", fontSize: 11 },
-          axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
-          splitLine: { lineStyle: { color: "#18181b" } },
+          nameTextStyle: { color: "#f4f4f5", fontSize: 12.5, fontWeight: 600 },
+          axisLabel: { color: "#f4f4f5", fontFamily: "monospace", fontSize: 13, fontWeight: 600 },
+          splitLine: { lineStyle: { color: "#222228" } },
         },
         {
           type: "value",
           name: "A/D Ratio",
           scale: true,
-          nameTextStyle: { color: "#ffffff", fontSize: 11 },
-          axisLabel: { color: "#ffffff", fontFamily: "monospace", fontSize: 11 },
+          nameTextStyle: { color: "#f4f4f5", fontSize: 12.5, fontWeight: 600 },
+          axisLabel: { color: "#f4f4f5", fontFamily: "monospace", fontSize: 13, fontWeight: 600 },
           splitLine: { show: false },
         },
       ],

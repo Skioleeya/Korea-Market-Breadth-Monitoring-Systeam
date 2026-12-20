@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 · 韩股广度监控系统 (Pro)</title>
+  <link rel="stylesheet" href="/static/app.css?v=20261220a" />
+  <link rel="stylesheet" href="/static/cockpit.css?v=20261220a" />
+</head>
+<body>
+  <div class="login-shell">
+    <div class="pro-panel login-card">
+      <h1 class="brand-title">韩股广度监控系统 (Pro)</h1>
+      <p class="brand-subtitle">请输入访问凭证以建立安全会话</p>
+      <form id="loginForm" class="login-form">
+        <label class="ctrl-label" for="usernameInput">用户名</label>
+        <input id="usernameInput" type="text" required autocomplete="username" class="pro-input-wide" />
+
+        <label class="ctrl-label" for="passwordInput">密码</label>
+        <input id="passwordInput" type="password" required autocomplete="current-password" class="pro-input-wide" />
+
+        <div id="loginError" class="color-up mono login-error"></div>
+        <button type="submit" class="pro-btn">登录系统</button>
+      </form>
+    </div>
+  </div>
+  <script>
+    document.getElementById("loginForm").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const errEl = document.getElementById("loginError");
+      errEl.textContent = "";
+      const username = document.getElementById("usernameInput").value;
+      const password = document.getElementById("passwordInput").value;
+      try {
+        const resp = await fetch("/api/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          errEl.textContent = data.detail || `登录失败 (HTTP ${resp.status})`;
+          return;
+        }
+        window.location.href = "/";
+      } catch (err) {
+        errEl.textContent = `网络错误: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
