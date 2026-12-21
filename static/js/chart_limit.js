@@ -47,10 +47,14 @@ export function initLimitChart(containerEl, onHoverSlotTs) {
     if (hasBaseOption) return;
     chart.setOption({
       animation: false,
-      grid: { left: 48, right: 20, top: 38, bottom: 30 },
+      grid: { left: 48, right: 20, top: 46, bottom: 30 },
       legend: {
         top: 2,
-        textStyle: { color: "#f4f4f5", fontSize: 12.5, fontWeight: 600 },
+        type: "scroll",
+        itemWidth: 12,
+        itemHeight: 10,
+        itemGap: 8,
+        textStyle: { color: "#f4f4f5", fontSize: 11.5, fontWeight: 600 },
         data: seriesMeta.map((m) => m.name),
       },
       tooltip: {

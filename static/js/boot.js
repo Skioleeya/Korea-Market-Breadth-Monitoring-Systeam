@@ -6,9 +6,9 @@ import {
   logoutSession,
 } from "./rest_client.js?v=20261220a";
 import { createStreamClient } from "./stream_client.js?v=20261220a";
-import { renderCountdown, renderKpiAndStatus } from "./kpi_panel.js?v=20261220a";
+import { renderCountdown, renderKpiAndStatus } from "./kpi_panel.js?v=20261220d";
 import { initMainChart } from "./chart_main.js?v=20261220a";
-import { initLimitChart } from "./chart_limit.js?v=20261220a";
+import { initLimitChart } from "./chart_limit.js?v=20261220d";
 import { initAdvDecChart } from "./chart_advdec.js?v=20261220a";
 import { createArchiveCalendar } from "./archive_calendar.js?v=20261220a";
 import { createReplayPlayer } from "./replay_player.js?v=20261220a";

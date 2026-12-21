@@ -42,6 +42,14 @@
   white-space: nowrap;
 }
 
+.section-bar {
+  flex-wrap: nowrap;
+}
+
+.section-label {
+  white-space: nowrap;
+}
+
 .kpi-wrapper {
   padding: clamp(8px, 0.85vw, 12px);
 }

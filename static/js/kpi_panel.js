@@ -54,8 +54,6 @@ export function renderKpiAndStatus(state) {
     document.getElementById("kpiLower").textContent = "--";
     document.getElementById("kpiAdRatio").textContent = "--";
     document.getElementById("hoverReadoutMain").textContent = "暂无当日点位数据";
-    document.getElementById("limitSubReadout").textContent = "涨跌停分层";
-    document.getElementById("adSubReadout").textContent = "涨跌对比";
     return;
   }
 
@@ -107,10 +105,6 @@ export function renderKpiAndStatus(state) {
   document.getElementById("hoverReadoutMain").textContent =
     `${cur.kst_time} | Net ${fmtSignedInt(cur.net)} | KOSPI ${fmtPct(cur.kp_ratio)} | ` +
     `KOSDAQ ${fmtPct(cur.kq_ratio)} | 剪刀差 ${fmtPct(cur.spread_kp_kq)}`;
-  document.getElementById("limitSubReadout").textContent =
-    `涨停 ${upperTotal} (KP ${cur.kp_up} · KQ ${cur.kq_up}) | 跌停 ${lowerTotal} (KP ${cur.kp_lo} · KQ ${cur.kq_lo})`;
-  document.getElementById("adSubReadout").textContent =
-    `Adv ${fmtInt(cur.adv)} vs Dec ${fmtInt(cur.dec)} (${cur.units_captured}/${state.tier / state.baseIntervalSec}u)`;
 }
 
 export function renderCountdown(state) {

@@ -11,6 +11,7 @@ WorkingDirectory=/opt/krx-breadth-monitor
 ExecStart=/opt/krx-breadth-monitor/.venv/bin/python -m uvicorn app.L3_api.main:app --host 127.0.0.1 --port 8080 --workers 1 --no-access-log
 Restart=always
 RestartSec=5
+TimeoutStopSec=10
 MemoryHigh=220M
 MemoryMax=300M
 CPUQuota=80%
