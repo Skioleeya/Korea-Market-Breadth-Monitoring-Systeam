@@ -129,7 +129,7 @@ class NaverClient:
         results = await asyncio.gather(status_coro, *market_coros)
 
         status_snapshot, status_ms = results[0]
-        is_regular_open = status_snapshot.phase == "REGULAR_OPEN"
+        allow_reset_transient = status_snapshot.phase in ("PREOPEN", "REGULAR_OPEN")
         counts_by_market: dict[str, RawMarketCounts] = {}
         latencies = [status_ms]
 
@@ -137,7 +137,8 @@ class NaverClient:
             counts_by_market[market] = parse_integration_breadth(
                 payload,
                 expected_market=market,
-                treat_dash_as_transient=is_regular_open,
+                treat_dash_as_transient=allow_reset_transient,
+                treat_zero_as_transient=allow_reset_transient,
             )
             latencies.append(ms)
 

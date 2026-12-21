@@ -15,11 +15,11 @@ NaverPhase = Literal["HOLIDAY", "PREOPEN", "REGULAR_OPEN", "REGULAR_CLOSED"]
 
 
 class UpstreamTransientError(RuntimeError):
-    """Raised on network timeouts, connection resets, or HTTP 5xx; triggers STALE tracking."""
+    """Raised on timeouts, connection resets, HTTP 429/5xx, or PREOPEN/OPEN reset; triggers retry."""
 
 
 class UpstreamContractError(RuntimeError):
-    """Raised on HTTP 403/429/non-200 or JSON schema/field violation; halts collection immediately."""
+    """Raised on HTTP 403/non-200 or JSON schema/field violation; halts collection immediately."""
 
 
 @dataclass(frozen=True)
@@ -81,6 +81,7 @@ def parse_integration_breadth(
     *,
     expected_market: str,
     treat_dash_as_transient: bool = False,
+    treat_zero_as_transient: bool = False,
 ) -> RawMarketCounts:
     """Strictly validate /api/index/{market}/integration payload without fallback or default 0."""
     if not isinstance(payload, dict):
@@ -120,6 +121,10 @@ def parse_integration_breadth(
         lower_count=parsed["lowerCount"],
     )
     if counts.total <= 0:
+        if treat_zero_as_transient:
+            raise UpstreamTransientError(
+                f"{expected_market} 盘前/开市重置瞬态样本总数为 0 (total={counts.total})"
+            )
         raise UpstreamContractError(f"{expected_market} 样本总数为 0 (total={counts.total})")
     if counts.upper_count > counts.rise_count:
         raise UpstreamContractError(
