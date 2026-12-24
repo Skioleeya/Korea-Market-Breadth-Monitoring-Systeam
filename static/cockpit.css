@@ -2,20 +2,29 @@
 
 /* Compact topbar & full-viewport 1.55:1 flex cockpit layout matching ADBM */
 .page-shell {
-  min-height: 100vh;
+  height: 100dvh;
   padding: 8px 12px;
+  overflow-x: clip;
   gap: 8px;
+}
+
+@media (max-height: 620px) {
+  .page-shell {
+    height: auto;
+    min-height: 100dvh;
+  }
+}
+
+.sub-charts-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(8px, 1vw, 14px);
 }
 
 @media (min-width: 700px) {
   .top-grid {
     grid-template-columns: minmax(0, 3.2fr) minmax(0, 8.8fr);
     gap: 8px;
-  }
-  .sub-charts-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: clamp(8px, 1vw, 14px);
   }
 }
 
@@ -51,58 +60,66 @@
 }
 
 .kpi-wrapper {
-  padding: clamp(8px, 0.85vw, 12px);
+  padding: clamp(4px, 0.9vw, 12px);
+  overflow: hidden;
+  container-type: inline-size;
 }
 
 .kpi-grid {
-  grid-template-columns: repeat(8, minmax(68px, 1fr));
-  gap: clamp(4px, 0.55vw, 9px);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: clamp(2px, 0.65cqi, 9px);
 }
 
 .kpi-cell {
-  min-height: clamp(92px, 10vh, 114px);
-  padding: clamp(10px, 1.05vw, 14px) clamp(3px, 0.4vw, 8px);
+  min-height: clamp(56px, 11.5cqi, 114px);
+  padding: clamp(5px, 1.1cqi, 14px) clamp(1px, 0.4cqi, 8px);
+  border-radius: clamp(5px, 0.8cqi, 8px);
+  overflow: hidden;
   justify-content: space-between;
-  gap: 6px;
+  gap: clamp(2px, 0.55cqi, 6px);
 }
 
 .kpi-title {
-  font-size: clamp(12.5px, 1.45vw, 16px);
+  font-size: clamp(7.5px, 1.45cqi, 16px);
   color: #f4f4f5;
   font-weight: 700;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
 }
 
 .kpi-val {
-  font-size: clamp(18.5px, 2.65vw, 29px);
+  font-size: clamp(9.5px, 2.65cqi, 29px);
   font-weight: 800;
   line-height: 1.08;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.kpi-cell:has(.kpi-slash) .kpi-val {
+  font-size: clamp(8px, 1.95cqi, 25px);
 }
 
 .kpi-slash {
   color: #f4f4f5;
-  font-size: clamp(12.5px, 1.35vw, 17px);
+  font-size: clamp(7px, 1.25cqi, 17px);
   font-weight: 700;
   margin: 0 1px;
 }
 
 .kpi-sub {
-  font-size: clamp(12px, 1.3vw, 15px);
+  font-size: clamp(7px, 1.3cqi, 15px);
   color: #f4f4f5;
   font-weight: 600;
 }
 
 .chart-stage-main {
   flex: 1.55 1 0px;
-  min-height: 318px;
+  min-height: 170px;
   min-width: 0;
 }
 
 .chart-stage-sub {
   flex: 1 1 0px;
-  min-height: 226px;
+  min-height: 125px;
   align-items: stretch;
 }
 
@@ -133,7 +150,7 @@
   flex: 1 1 0px;
   height: 0;
   width: 100%;
-  min-height: 262px;
+  min-height: 120px;
   min-width: 0;
   overflow: hidden;
 }
@@ -142,7 +159,7 @@
   flex: 1 1 0px;
   height: 0;
   width: 100%;
-  min-height: 160px;
+  min-height: 80px;
   min-width: 0;
   overflow: hidden;
 }
