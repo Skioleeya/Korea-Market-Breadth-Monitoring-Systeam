@@ -35,6 +35,7 @@ class ScheduleConfig:
     daily_probe_kst: str
     waking_poll_sec: int
     idle_check_sec: int
+    close_settle_delay_sec: int
     close_final_deadline_sec: int
     heartbeat_sec: int
     sse_retry_ms: int
@@ -209,6 +210,7 @@ def load_schedule_config(path: Path) -> ScheduleConfig:
             "daily_probe_kst",
             "waking_poll_sec",
             "idle_check_sec",
+            "close_settle_delay_sec",
             "close_final_deadline_sec",
             "heartbeat_sec",
             "sse_retry_ms",
@@ -233,6 +235,7 @@ def load_schedule_config(path: Path) -> ScheduleConfig:
         daily_probe_kst=probe_kst,
         waking_poll_sec=_require_int(raw, "waking_poll_sec", label, min_val=1),
         idle_check_sec=_require_int(raw, "idle_check_sec", label, min_val=1),
+        close_settle_delay_sec=_require_int(raw, "close_settle_delay_sec", label, min_val=0),
         close_final_deadline_sec=_require_int(raw, "close_final_deadline_sec", label, min_val=1),
         heartbeat_sec=_require_int(raw, "heartbeat_sec", label, min_val=1),
         sse_retry_ms=_require_int(raw, "sse_retry_ms", label, min_val=1),

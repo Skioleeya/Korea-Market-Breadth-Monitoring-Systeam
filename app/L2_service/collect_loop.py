@@ -94,6 +94,8 @@ class CollectOrchestrator:
         self._buffer.reset_for_date(today_str, existing_ticks)
         if existing_ticks:
             self._last_latency_ms = existing_ticks[-1].latency_ms
+            if any(t.is_close_final for t in existing_ticks):
+                self._clock.mark_date_completed(today_str)
 
     def get_health_snapshot(self) -> CollectorHealthSnapshot:
         return CollectorHealthSnapshot(

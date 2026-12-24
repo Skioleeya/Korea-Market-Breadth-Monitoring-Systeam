@@ -143,6 +143,7 @@ def build_runtime(
         base_interval_sec=schedule_cfg.base_interval_sec,
         wake_lead_sec=schedule_cfg.wake_lead_sec,
         daily_probe_kst=schedule_cfg.daily_probe_kst,
+        close_settle_delay_sec=schedule_cfg.close_settle_delay_sec,
         close_final_deadline_sec=schedule_cfg.close_final_deadline_sec,
         stale_after_failures=health_cfg.stale_after_failures,
     )

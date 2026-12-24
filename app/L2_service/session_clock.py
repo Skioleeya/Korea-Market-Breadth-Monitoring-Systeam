@@ -26,6 +26,7 @@ class ClockTimingPolicy:
     base_interval_sec: int
     wake_lead_sec: int
     daily_probe_kst: str
+    close_settle_delay_sec: int
     close_final_deadline_sec: int
     stale_after_failures: int
 
@@ -76,6 +77,7 @@ class SessionStateMachine:
         self._consecutive_failures: int = 0
         self._closing_entered_ts: int | None = None
         self._probed_non_session_dates: set[str] = set()
+        self._completed_dates: set[str] = set()
 
     @property
     def state(self) -> SessionState:
@@ -93,6 +95,9 @@ class SessionStateMachine:
     def consecutive_failures(self) -> int:
         return self._consecutive_failures
 
+    def mark_date_completed(self, trade_date: str) -> None:
+        self._completed_dates.add(trade_date)
+
     def on_new_kst_day_if_needed(self, current_kst_date: str) -> bool:
         """Reset terminal daily states (CLOSED / HOLIDAY / HALTED) when KST crosses midnight."""
         if self._trade_date is None or self._trade_date == current_kst_date:
@@ -103,6 +108,7 @@ class SessionStateMachine:
             self._halt_reason = None
             self._consecutive_failures = 0
             self._closing_entered_ts = None
+            self._completed_dates = {d for d in self._completed_dates if d >= current_kst_date}
             return True
         return False
 
@@ -110,6 +116,8 @@ class SessionStateMachine:
         self, now_ts: int, day_schedule: CalendarDaySchedule
     ) -> bool:
         if self._state != "IDLE":
+            return False
+        if day_schedule.trade_date in self._completed_dates:
             return False
         wake_ts = compute_wake_timestamp(day_schedule, self._policy)
         if now_ts < wake_ts:
@@ -168,7 +176,18 @@ class SessionStateMachine:
         self._consecutive_failures = 0
 
         if naver_phase == "REGULAR_CLOSED":
-            # Naver confirms regular market is closed -> this tick is the authoritative final value
+            settle_target = (
+                calendar_close_ts + self._policy.close_settle_delay_sec
+                if calendar_close_ts is not None
+                else slot_ts
+            )
+            if slot_ts < settle_target:
+                # Stay CLOSING during post-close auction settlement so final counts settle cleanly
+                if self._closing_entered_ts is None:
+                    self._closing_entered_ts = slot_ts
+                self._state = "CLOSING"
+                return self._state, False
+            # Settlement window elapsed and Naver confirms closed -> final value and archive once
             self._state = "CLOSED"
             self._closing_entered_ts = None
             return self._state, True
@@ -219,5 +238,7 @@ class SessionStateMachine:
     def mark_archived_to_idle(self) -> SessionState:
         if self._state != "CLOSED":
             raise RuntimeError(f"mark_archived_to_idle requires CLOSED, got {self._state}")
+        if self._trade_date is not None:
+            self._completed_dates.add(self._trade_date)
         self._state = "IDLE"
         return self._state
